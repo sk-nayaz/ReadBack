@@ -1,0 +1,378 @@
+const el = id => document.getElementById(id)
+const sampleItems = [
+  {
+    en: 'Why did Mira move the seedlings indoors?',
+    hi: 'मीरा पौधों को घर के अंदर क्यों ले गई?',
+    quote: 'Mira moved the seedlings indoors to protect them from the frost.'
+  },
+  {
+    en: 'Where did she put the pots the next morning?',
+    hi: 'अगली सुबह उसने गमले कहाँ रखे?',
+    quote: 'The next morning she lined up the pots beside a sunny window.'
+  },
+  {
+    en: 'How did she tell when the plants needed water?',
+    hi: 'वह कैसे पता लगाती थी कि पौधों को पानी की ज़रूरत है?',
+    quote: 'She pressed a finger into the soil and watered only the pots that felt dry.'
+  }
+]
+const sampleText = sampleItems.map(item => item.quote).join(' ')
+const statuses = {
+  correct: 'Well remembered', partial: 'Almost there', missed: 'One to revisit',
+  uncertain: 'Insufficient evidence', compare: 'How close were you?'
+}
+const storageKey = 'readback.review.v1'
+const playback = new Audio()
+let configured = false
+let livePassage = ''
+let saved = []
+let questions = []
+let results = []
+let index = 0
+let reviewing = false
+let recording
+let busy = false
+let verdict
+let canSave = true
+
+try {
+  const stored = JSON.parse(localStorage.getItem(storageKey) || '[]')
+  saved = stored.filter(item => item?.question && item.quote && item.lang)
+} catch {
+  canSave = false
+}
+
+function save() {
+  el('count').textContent = saved.length
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(saved))
+    canSave = true
+  } catch {
+    canSave = false
+  }
+}
+
+function notify(message = '') {
+  el('notice').textContent = message
+}
+
+function show(name) {
+  playback.pause()
+  document.querySelectorAll('section').forEach(section => section.hidden = section.id !== name)
+  notify(canSave ? '' : 'Local storage unavailable. Review cards may disappear when you refresh.')
+  window.scrollTo(0, 0)
+}
+
+function lock(value) {
+  busy = value
+  document.querySelectorAll('button,select').forEach(control => control.disabled = value)
+  el('passage').readOnly = value
+  el('answer').readOnly = value || !el('feedback').hidden
+}
+
+async function run(label, action) {
+  if (busy) return
+  playback.pause()
+  lock(true)
+  notify(label)
+  try {
+    await action()
+    if (el('notice').textContent === label) notify()
+  } catch (error) {
+    notify(error.message || 'Please retry.')
+  } finally {
+    lock(false)
+  }
+}
+
+async function request(path, lang, data) {
+  const audio = data instanceof Blob
+  const response = await fetch('/api/' + path, {
+    method: 'POST',
+    headers: { 'X-Language': lang, 'Content-Type': audio ? data.type : 'application/json' },
+    body: audio ? data : JSON.stringify(data)
+  })
+  const result = await response.json()
+  if (!response.ok) throw new Error(result.error || 'Request failed. Please retry.')
+  return result
+}
+
+function updatePassage() {
+  const text = el('passage').value
+  const sample = text.trim() === sampleText
+  el('length').textContent = text.length + ' / 4,000'
+  el('source').textContent = sample ? 'Sample · Mira’s garden' : 'Include at least three details'
+  el('sample').textContent = sample ? 'Clear passage' : 'Use sample'
+  el('mode').textContent = configured
+    ? 'Live practice sends your text and recorded answers to Sarvam. Use material you can share.'
+    : 'Sample mode · Compare your answers with the text yourself. No API credits used.'
+  el('setup').hidden = !el('toggleMode').hidden
+}
+
+function startSession(items, review = false) {
+  questions = items
+  reviewing = review
+  index = 0
+  results = []
+  renderQuestion()
+}
+
+function begin() {
+  const passage = el('passage').value.trim()
+  const lang = el('language').value
+  if (!passage) return notify('Paste a passage or choose “Use sample”.')
+  if (!configured) {
+    if (passage !== sampleText) {
+      el('setup').open = true
+      return notify('Connect Sarvam for your own passage or choose “Use sample”.')
+    }
+    return startSession(sampleItems.map(item => ({
+      question: lang === 'hi-IN' ? item.hi : item.en, quote: item.quote, lang, passage
+    })))
+  }
+  run('Writing three questions…', async () => {
+    const { items } = await request('questions', lang, { passage })
+    startSession(items.map(item => ({ ...item, passage, lang })))
+  })
+}
+
+function renderQuestion() {
+  const current = questions[index]
+  show('practice')
+  el('progress').textContent = 'Question ' + (index + 1) + ' of ' + questions.length
+  el('meter').replaceChildren(...questions.map((_, n) => {
+    const segment = document.createElement('i')
+    if (n <= index) segment.className = 'on'
+    return segment
+  }))
+  el('locale').textContent = current.lang === 'hi-IN' ? 'हिन्दी' : 'English'
+  el('question').lang = current.lang
+  el('question').textContent = current.question
+  el('answer').value = ''
+  el('answer').lang = current.lang
+  el('answer').readOnly = false
+  el('actions').hidden = false
+  el('feedback').hidden = true
+  el('exit').textContent = reviewing ? '← Review list' : '← Passage'
+  el('check').textContent = configured ? 'Check answer' : 'Compare answer'
+  document.querySelectorAll('.voice').forEach(button => button.hidden = !configured)
+  el('help').textContent = configured
+    ? 'Record up to 25 seconds or type. You can edit the transcript before checking it. Text and recordings go to Sarvam.'
+    : 'Sample mode · Type your answer, then check it against the passage.'
+  el('question').focus({ preventScroll: true })
+}
+
+function sameCard(a, b) {
+  return a.question === b.question && a.quote === b.quote && a.lang === b.lang
+}
+
+function updateSaved(item, keep) {
+  saved = saved.filter(card => !sameCard(card, item))
+  if (keep) {
+    const { question, quote, lang } = item
+    saved.push({ question, quote, lang, due: Date.now() + 86400000 })
+  }
+  save()
+}
+
+function feedback(status, note) {
+  verdict = status
+  const current = questions[index]
+  el('verdict').textContent = statuses[status]
+  el('note').textContent = note
+  el('hearNote').hidden = !configured || !note
+  el('quote').textContent = current.quote
+  el('answer').readOnly = true
+  el('actions').hidden = true
+  el('record').hidden = true
+  el('feedback').hidden = false
+  el('later').hidden = status !== 'compare'
+  el('next').textContent = status === 'compare' ? 'Got it' : index + 1 === questions.length ? 'Finish →' : 'Next →'
+  if (status !== 'compare') updateSaved(current, status !== 'correct')
+  el('help').textContent = !canSave ? 'Local storage unavailable. Review cards last for this visit only.'
+    : status === 'compare' ? 'Choose “Review later” to save this question on this device.'
+    : status !== 'correct' ? 'Saved for review on this device.' : ''
+  notify()
+  el('verdict').focus()
+}
+
+function checkAnswer() {
+  const current = questions[index]
+  const answer = el('answer').value.trim()
+  if (!answer) return notify('Type a response or choose “I don’t remember”.')
+  if (!configured) return feedback('compare', 'Compare the meaning of your answer with the line below.')
+  run('Checking the answer…', async () => {
+    const result = await request('feedback', current.lang, { ...current, answer })
+    feedback(result.status, result.note)
+  })
+}
+
+function advance(remembered) {
+  if (verdict === 'compare') updateSaved(questions[index], !remembered)
+  results.push(remembered)
+  index++
+  if (index < questions.length) return renderQuestion()
+  show('finish')
+  const total = results.filter(Boolean).length
+  el('summary').textContent = total + ' of ' + results.length + ' remembered. ' +
+    (total === results.length ? 'All caught up.' : 'Revisit the saved questions in Review.')
+  el('results').replaceChildren(...questions.map((item, n) =>
+    card(item, results[n] ? 'Remembered' : 'Saved for review', false)))
+}
+
+function card(item, label, interactive) {
+  const article = document.createElement('article')
+  article.className = 'card'
+  const heading = document.createElement('h3')
+  heading.textContent = item.question
+  heading.lang = item.lang
+  const caption = document.createElement('div')
+  caption.className = 'kicker'
+  caption.textContent = label
+  article.append(caption, heading)
+  if (interactive) {
+    const row = document.createElement('div')
+    row.className = 'row'
+    const practice = document.createElement('button')
+    practice.textContent = 'Practice →'
+    practice.onclick = () => startSession([{ ...item, passage: item.quote }], true)
+    const remove = document.createElement('button')
+    remove.className = 'link'
+    remove.textContent = 'Remove'
+    remove.onclick = () => { updateSaved(item, false); review() }
+    row.append(practice, remove)
+    article.append(row)
+  } else {
+    const quote = document.createElement('blockquote')
+    quote.textContent = item.quote
+    article.append(quote)
+  }
+  return article
+}
+
+function review() {
+  show('saved')
+  el('clear').hidden = !saved.length
+  el('reviewInfo').textContent = saved.length
+    ? 'These questions and source lines are stored in this browser.'
+    : 'Questions you miss will appear here for another try.'
+  el('cards').replaceChildren(...saved.map(item => card(item,
+    item.due <= Date.now() ? 'Due today' : 'Review ' + new Date(item.due).toLocaleDateString(undefined, {month:'short',day:'numeric'}), true)))
+}
+
+function listen(text) {
+  const current = questions[index]
+  run('Preparing audio…', async () => {
+    const result = await request('speech', current.lang, { text })
+    playback.src = 'data:audio/wav;base64,' + result.audio
+    await playback.play()
+  })
+}
+
+async function record() {
+  if (recording) {
+    if (recording.state === 'recording') recording.stop()
+    return
+  }
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder)
+    return notify('Recording is unavailable here. Type your answer instead.')
+  const lang = questions[index].lang
+  playback.pause()
+  lock(true)
+  let stream
+  let timer
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio:true})
+    const type = ['audio/webm','audio/mp4','audio/ogg'].find(t => MediaRecorder.isTypeSupported(t))
+    if (!type) throw new Error()
+    recording = new MediaRecorder(stream, {mimeType:type})
+    const parts = []
+    recording.ondataavailable = event => parts.push(event.data)
+    let seconds = 25
+    timer = setInterval(() => {
+      seconds--
+      el('record').textContent = 'Stop · ' + seconds + 's'
+      if (seconds <= 0 && recording?.state === 'recording') recording.stop()
+    }, 1000)
+    recording.onstop = () => {
+      clearInterval(timer)
+      stream.getTracks().forEach(track => track.stop())
+      recording = null
+      el('record').textContent = 'Record answer'
+      lock(false)
+      run('Transcribing…', async () => {
+        const data = await request('transcribe', lang, new Blob(parts, {type}))
+        const answer = el('answer')
+        const combined = (answer.value + ' ' + data.transcript).trim()
+        if (combined.length > answer.maxLength) throw new Error('Your answer is too long. Shorten it and record again.')
+        answer.value = combined
+        notify('Check the transcript before sending.')
+      })
+    }
+    recording.start()
+    el('record').disabled = false
+    el('record').textContent = 'Stop · 25s'
+    notify('Recording…')
+  } catch {
+    clearInterval(timer)
+    stream?.getTracks().forEach(track => track.stop())
+    recording = null
+    lock(false)
+    notify('Microphone unavailable. You can still type an answer.')
+  }
+}
+
+el('home').onclick = el('back').onclick = () => show('start')
+el('exit').onclick = () => reviewing ? review() : show('start')
+el('review').onclick = review
+el('clear').onclick = () => {
+  if (!confirm('Remove all saved questions from this browser?')) return
+  saved = []
+  save()
+  review()
+}
+el('sample').onclick = () => {
+  const box = el('passage')
+  box.value = box.value.trim() === sampleText ? '' : sampleText
+  updatePassage()
+  box.focus()
+}
+el('passage').oninput = updatePassage
+el('toggleMode').onclick = () => {
+  if (configured) livePassage = el('passage').value
+  configured = !configured
+  el('passage').value = configured ? livePassage : sampleText
+  el('toggleMode').textContent = configured ? 'Practice with the offline sample' : 'Return to live practice'
+  notify()
+  updatePassage()
+}
+el('begin').onclick = begin
+el('record').onclick = record
+el('hear').onclick = () => listen(el('question').textContent)
+el('hearNote').onclick = () => listen(el('note').textContent)
+el('skip').onclick = () => feedback('missed', questions[index].lang === 'hi-IN'
+  ? 'नीचे दी गई पंक्ति पढ़ें, फिर याद करके जवाब दें।'
+  : 'Read the source line once, then try again from memory.')
+el('check').onclick = checkAnswer
+el('retry').onclick = renderQuestion
+el('later').onclick = () => advance(false)
+el('next').onclick = () => advance(['correct','compare'].includes(verdict))
+el('again').onclick = () => startSession(questions, reviewing)
+el('new').onclick = () => {
+  el('passage').value = ''
+  updatePassage()
+  show('start')
+  el('passage').focus()
+}
+el('count').textContent = saved.length
+el('passage').value = sampleText
+el('begin').disabled = true
+try {
+  const response = await fetch('/api/status')
+  configured = (await response.json()).configured
+  el('toggleMode').hidden = !configured
+} catch {
+  notify('Unable to reach the server. Sample mode is available.')
+}
+updatePassage()
+el('begin').disabled = false

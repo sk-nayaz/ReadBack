@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ReadBack · Reading practice</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header>
+    <nav>
+      <button id="home" aria-label="ReadBack home"><span class="book"></span>ReadBack</button>
+      <button id="review"><span class="mark"></span>Review <span id="count">0</span></button>
+    </nav>
+  </header>
+  <main>
+    <section id="start">
+      <div class="hero">
+        <div>
+          <h1>What stayed<br>with <em>you?</em></h1>
+          <p>Read a passage, then answer three questions from memory in English or Hindi.</p>
+        </div>
+        <div class="drawing" aria-hidden="true">
+          <div class="sun"></div><div class="spark">✦</div>
+          <div class="stack"><i></i><i></i><i></i></div>
+        </div>
+      </div>
+      <div class="sheet">
+        <div class="row">
+          <label for="passage">Your passage</label>
+          <button class="link" id="sample">Use sample</button>
+        </div>
+        <textarea id="passage" maxlength="4000" placeholder="Paste a paragraph or your reading notes here…"></textarea>
+        <div class="row small"><span id="source"></span><span id="length"></span></div>
+        <div class="settings">
+          <div><label for="language">Practice language</label>
+            <select id="language"><option value="en-IN">English</option><option value="hi-IN">हिन्दी · Hindi</option></select>
+          </div>
+          <button class="primary" id="begin">Start recall <span>→</span></button>
+        </div>
+      </div>
+      <button class="link" id="toggleMode" hidden>Practice with the offline sample</button>
+      <p id="mode" class="foot"></p>
+      <details id="setup"><summary>Connect Sarvam for voice and AI feedback</summary>
+        Add your key after SARVAM_API_KEY= in ReadBack’s local .env file, save and refresh. Use only material you can share. Live practice sends your passage, questions, answers and any recordings to Sarvam.
+      </details>
+    </section>
+    <section id="practice" hidden>
+      <div class="row"><button id="exit" class="link">← Back</button><span id="progress"></span></div>
+      <div id="meter"></div>
+      <div class="sheet">
+        <div class="row"><span id="locale" class="kicker"></span><button id="hear" class="link voice">Listen</button></div>
+        <h2 id="question" tabindex="-1"></h2>
+        <div class="row"><label for="answer">Your answer</label><button id="record" class="link voice">Record answer</button></div>
+        <textarea id="answer" maxlength="1200" placeholder="Explain it in your own words…"></textarea>
+        <div id="actions" class="row">
+          <button class="link" id="skip">I don’t remember</button>
+          <button class="primary" id="check">Check answer</button>
+        </div>
+        <div id="feedback" hidden>
+          <div class="row"><h3 id="verdict" tabindex="-1"></h3><button class="link voice" id="hearNote">Listen</button></div>
+          <p id="note"></p>
+          <div class="kicker">From the passage</div>
+          <blockquote id="quote"></blockquote>
+          <div class="row" id="choices">
+            <button class="link" id="retry">Try again</button>
+            <button class="secondary" id="later">Review later</button>
+            <button class="primary" id="next">Next →</button>
+          </div>
+        </div>
+      </div>
+      <p class="foot" id="help"></p>
+    </section>
+    <section id="finish" hidden>
+      <h1>Session <em>complete.</em></h1>
+      <p id="summary"></p>
+      <div id="results"></div>
+      <div class="row"><button class="link" id="again">Repeat session</button><button id="new" class="primary">New passage →</button></div>
+    </section>
+    <section id="saved" hidden>
+      <div class="row"><button id="back" class="link">← Back</button><button class="link" id="clear">Clear all</button></div>
+      <h1>Review <em>list</em></h1>
+      <p id="reviewInfo"></p>
+      <div id="cards"></div>
+    </section>
+    <p id="notice" role="status" aria-live="polite"></p>
+  </main>
+</body>
+</html>
