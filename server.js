@@ -79,6 +79,20 @@ async function handleText(key, url, data, lang) {
   }
   const passage = field(data.passage, 4000)
   const language = languages[lang]
+  if (url === '/api/teach') {
+    const explanation = field(data.answer, 1200)
+    const question = field(data.question, 400)
+    const previous = data.previous ? field(data.previous, 1200) : ''
+    const lines = Array.from(new Intl.Segmenter('en', {granularity:'sentence'}).segment(passage),
+      ({segment}, i) => [i + 1, segment.trim()])
+    const result = await chat(key,
+      `You are a curious student learning from the reader. Compare their explanation with the numbered reading. Focus on understanding the main idea, accept paraphrases. Give one short specific observation on what they captured or missed. If unsupported, say what is unclear. Pick the most relevant sentence as evidence. Ask one short follow-up about WHY or HOW, based on a specific detail in their explanation, without giving away the answer. Return JSON with keys note (observation), source (integer sentence number), followup (question). Write both texts in ${language}.`,
+      {reading: lines, previous, question, explanation})
+    const quote = lines[Number(result?.source) - 1]?.[1]
+    if (!quote || !validText(result.note, 650) || !validText(result.followup, 400))
+      throw new AppError('I couldn’t connect that explanation to a source line. Try again.', 422)
+    return { quote, note: result.note, followup: result.followup }
+  }
   if (url === '/api/questions') {
     const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' })
     const sentences = Array.from(segmenter.segment(passage), part => part.segment.trim())
@@ -151,7 +165,7 @@ createServer(async (req, res) => {
     }
     if (url === '/api/status' && req.method === 'GET')
       return res.end(JSON.stringify({ configured: Boolean(await apiKey()) }))
-    if (req.method !== 'POST' || !['/api/questions','/api/feedback','/api/speech','/api/transcribe'].includes(url))
+    if (req.method !== 'POST' || !['/api/questions','/api/feedback','/api/speech','/api/transcribe','/api/teach'].includes(url))
       throw new AppError('Page not found.',404)
     if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host)
       throw new AppError('Open ReadBack directly.',403)

@@ -1,6 +1,6 @@
 # ReadBack
 
-Read a short passage, hide it, and explain what you remember in Hindi or English. ReadBack asks three questions, one at a time. Each answer comes back with a line from the original passage. You can retry immediately or save the question for tomorrow.
+Teach an idea from your reading in Hindi or English. ReadBack asks a follow-up based on your explanation, shows evidence from the text and lets you save one action for tomorrow. A three-question quiz is also available.
 
 Solo project for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) · December 25–30, 2026 · **Resolution 01 — Read More Books**.
 
@@ -18,8 +18,8 @@ Choose Hindi and start recall. Try answering the first question with “बा�
 
 1. Open [API Keys in Indus](https://indus.sarvam.ai/key-management), choose your workspace and create a key named ReadBack. Copy the value immediately. Sarvam shows it only once.
 2. If `.env` does not exist, copy `.env.example` to `.env`. Put the key after `SARVAM_API_KEY=` in `.env` and save. An environment variable of the same name takes precedence.
-3. Refresh the page. Paste up to 4,000 characters containing three distinct details. Choose a language and start.
-4. Use **Listen** to hear the question. Type or record up to 25 seconds, edit the transcript, and choose **Check answer**. Recording needs microphone permission. Typed answers work independently.
+3. Refresh the page. Choose a language and select **Teach Me Back**. Try explaining how seeing a book on your pillow reminds you to read. Answer the follow-up, then save a concrete plan such as “After dinner I’ll put a book on my pillow.” Open **Review** tomorrow to mark it done. You can also paste your own notes, up to 4,000 characters.
+4. Use **Listen** to hear the question. Type or record up to 25 seconds, edit the transcript, and choose **Share explanation**. Recording needs microphone permission. Typed answers work independently.
 5. To practice without spending credits, choose **Practice with the offline sample**.
 
 ## How the checks work

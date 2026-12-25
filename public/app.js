@@ -17,6 +17,9 @@ const sampleItems = [
   }
 ]
 const sampleText = sampleItems.map(item => item.quote).join(' ')
+const habitText = 'A habit is easier to start when the first step takes little effort. To read more, leave an open book on your pillow before you go to work. At bedtime the book reminds you to read, and you can begin without searching for it.'
+let teaching = false
+let explanation = ''
 const statuses = {
   correct: 'Well remembered', partial: 'Almost there', missed: 'One to revisit',
   uncertain: 'Insufficient evidence', compare: 'How close were you?'
@@ -99,9 +102,11 @@ async function request(path, lang, data) {
 
 function updatePassage() {
   const text = el('passage').value
-  const sample = text.trim() === sampleText
+  const sample = [sampleText, habitText].includes(text.trim())
   el('length').textContent = text.length + ' / 4,000'
-  el('source').textContent = sample ? 'Sample · Mira’s garden' : 'Include at least three details'
+  el('source').textContent = sample ? (text.trim() === habitText ? 'Sample · Building a reading habit' : 'Sample · Mira’s garden') : 'Up to 4,000 characters'
+  el('teach').hidden = !configured
+  el('begin').className = configured ? 'link' : 'primary'
   el('sample').textContent = sample ? 'Clear passage' : 'Use sample'
   el('mode').textContent = configured
     ? 'Live practice sends your text and recorded answers to Sarvam. Use material you can share.'
@@ -109,12 +114,27 @@ function updatePassage() {
   el('setup').hidden = !el('toggleMode').hidden
 }
 
-function startSession(items, review = false) {
+function startSession(items, review = false, teach = false) {
+  teaching = teach
+  explanation = ''
   questions = items
   reviewing = review
   index = 0
   results = []
   renderQuestion()
+}
+
+function teachBack() {
+  const passage = el('passage').value.trim()
+  if (!passage) return notify('Paste a paragraph or choose the sample.')
+  const lang = el('language').value
+  const hindi = lang === 'hi-IN'
+  const prompts = [
+    hindi ? 'मुझे ऐसे समझाइए जैसे मैं पहली बार यह पढ़ रहा हूँ। मुख्य विचार क्या है और यह क्यों मायने रखता है?' : 'Teach me like I’m new to this. What’s the main idea, and why does it matter?',
+    '',
+    hindi ? 'आप यह विचार कब और कैसे आज़माएँगे?' : 'When and how will you put this idea into practice?'
+  ]
+  startSession(prompts.map(question => ({ question, passage, lang })), false, true)
 }
 
 function begin() {
@@ -139,7 +159,8 @@ function begin() {
 function renderQuestion() {
   const current = questions[index]
   show('practice')
-  el('progress').textContent = 'Question ' + (index + 1) + ' of ' + questions.length
+  el('progress').textContent = teaching ? ['1 / 3 · Explain', '2 / 3 · Go deeper', '3 / 3 · Apply'][index]
+    : 'Question ' + (index + 1) + ' of ' + questions.length
   el('meter').replaceChildren(...questions.map((_, n) => {
     const segment = document.createElement('i')
     if (n <= index) segment.className = 'on'
@@ -155,10 +176,17 @@ function renderQuestion() {
   el('feedback').hidden = true
   el('exit').textContent = reviewing ? '← Review list' : '← Passage'
   el('check').textContent = configured ? 'Check answer' : 'Compare answer'
+  el('skip').hidden = teaching && index !== 2
+  el('skip').textContent = teaching ? 'Skip plan' : 'I don’t remember'
+  if (teaching) el('check').textContent = index === 2 ? 'Save for tomorrow' : 'Share explanation'
   document.querySelectorAll('.voice').forEach(button => button.hidden = !configured)
   el('help').textContent = configured
     ? 'Record up to 25 seconds or type. You can edit the transcript before checking it. Text and recordings go to Sarvam.'
     : 'Sample mode · Type your answer, then check it against the passage.'
+  if (teaching && index === 2) {
+    el('record').hidden = true
+    el('help').textContent = 'Your plan and a source line stay in Review on this device.'
+  }
   el('question').focus({ preventScroll: true })
 }
 
@@ -188,7 +216,7 @@ function feedback(status, note) {
   el('feedback').hidden = false
   el('later').hidden = status !== 'compare'
   el('next').textContent = status === 'compare' ? 'Got it' : index + 1 === questions.length ? 'Finish →' : 'Next →'
-  if (status !== 'compare') updateSaved(current, status !== 'correct')
+  if (!teaching && status !== 'compare') updateSaved(current, status !== 'correct')
   el('help').textContent = !canSave ? 'Local storage unavailable. Review cards last for this visit only.'
     : status === 'compare' ? 'Choose “Review later” to save this question on this device.'
     : status !== 'correct' ? 'Saved for review on this device.' : ''
@@ -199,12 +227,40 @@ function feedback(status, note) {
 function checkAnswer() {
   const current = questions[index]
   const answer = el('answer').value.trim()
-  if (!answer) return notify('Type a response or choose “I don’t remember”.')
+  if (!answer) return notify('Add a response first.')
+  if (teaching && index === 2) return finishLesson(answer)
+  if (teaching) return run('Thinking about your explanation…', async () => {
+    const result = await request('teach', current.lang, {
+      passage: current.passage, question: current.question, answer, previous: index ? explanation : ''
+    })
+    if (index === 0) {
+      explanation = answer
+      questions[1].question = result.followup
+    }
+    current.quote = result.quote
+    feedback('taught', result.note)
+    el('verdict').textContent = 'What I understood'
+    el('next').textContent = index ? 'Make a plan →' : 'Follow-up →'
+    el('help').textContent = ''
+  })
   if (!configured) return feedback('compare', 'Compare the meaning of your answer with the line below.')
   run('Checking the answer…', async () => {
     const result = await request('feedback', current.lang, { ...current, answer })
     feedback(result.status, result.note)
   })
+}
+
+function finishLesson(plan) {
+  const quote = questions[0].quote
+  if (plan) {
+    saved.push({question: plan, quote, lang: questions[0].lang, plan: true, due: Date.now() + 86400000})
+    save()
+  }
+  show('finish')
+  el('summary').textContent = plan ? 'Come back tomorrow and check your plan in Review.' : 'You explained the idea and answered a follow-up.'
+  const cards = [card({question: explanation, quote}, 'In your words', false)]
+  if (plan) cards.push(card({question: plan, quote: questions[1].quote}, 'My next step', false))
+  el('results').replaceChildren(...cards)
 }
 
 function advance(remembered) {
@@ -228,7 +284,7 @@ function card(item, label, interactive) {
   heading.lang = item.lang
   const caption = document.createElement('div')
   caption.className = 'kicker'
-  caption.textContent = label
+  caption.textContent = item.plan ? 'Action plan · ' + label : label
   article.append(caption, heading)
   if (interactive) {
     const row = document.createElement('div')
@@ -240,7 +296,13 @@ function card(item, label, interactive) {
     remove.className = 'link'
     remove.textContent = 'Remove'
     remove.onclick = () => { updateSaved(item, false); review() }
-    row.append(practice, remove)
+    if (item.plan) {
+      const evidence = document.createElement('blockquote')
+      evidence.textContent = item.quote
+      article.append(evidence)
+      remove.textContent = 'Mark done'
+    } else row.append(practice)
+    row.append(remove)
     article.append(row)
   } else {
     const quote = document.createElement('blockquote')
@@ -254,7 +316,7 @@ function review() {
   show('saved')
   el('clear').hidden = !saved.length
   el('reviewInfo').textContent = saved.length
-    ? 'These questions and source lines are stored in this browser.'
+    ? 'Plans, questions and source lines are stored in this browser.'
     : 'Questions you miss will appear here for another try.'
   el('cards').replaceChildren(...saved.map(item => card(item,
     item.due <= Date.now() ? 'Due today' : 'Review ' + new Date(item.due).toLocaleDateString(undefined, {month:'short',day:'numeric'}), true)))
@@ -333,7 +395,7 @@ el('clear').onclick = () => {
 }
 el('sample').onclick = () => {
   const box = el('passage')
-  box.value = box.value.trim() === sampleText ? '' : sampleText
+  box.value = [sampleText, habitText].includes(box.value.trim()) ? '' : configured ? habitText : sampleText
   updatePassage()
   box.focus()
 }
@@ -347,17 +409,18 @@ el('toggleMode').onclick = () => {
   updatePassage()
 }
 el('begin').onclick = begin
+el('teach').onclick = teachBack
 el('record').onclick = record
 el('hear').onclick = () => listen(el('question').textContent)
 el('hearNote').onclick = () => listen(el('note').textContent)
-el('skip').onclick = () => feedback('missed', questions[index].lang === 'hi-IN'
+el('skip').onclick = () => teaching ? finishLesson('') : feedback('missed', questions[index].lang === 'hi-IN'
   ? 'नीचे दी गई पंक्ति पढ़ें, फिर याद करके जवाब दें।'
   : 'Read the source line once, then try again from memory.')
 el('check').onclick = checkAnswer
 el('retry').onclick = renderQuestion
 el('later').onclick = () => advance(false)
 el('next').onclick = () => advance(['correct','compare'].includes(verdict))
-el('again').onclick = () => startSession(questions, reviewing)
+el('again').onclick = () => startSession(questions, reviewing, teaching)
 el('new').onclick = () => {
   el('passage').value = ''
   updatePassage()
@@ -370,6 +433,7 @@ el('begin').disabled = true
 try {
   const response = await fetch('/api/status')
   configured = (await response.json()).configured
+  if (configured && el('passage').value === sampleText) el('passage').value = habitText
   el('toggleMode').hidden = !configured
 } catch {
   notify('Unable to reach the server. Sample mode is available.')
