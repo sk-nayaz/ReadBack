@@ -84,14 +84,15 @@ blockquote { margin:8px 0 0; padding:10px 16px; background:#f4f3e9; border-left:
 @media (max-width:640px) {
  nav { height:62px }
  #home { font-size:23px }
- .drawing { position:absolute; right:0; top:0; transform-origin:top right; transform:scale(.52) rotate(-5deg); margin:0 }
+ .drawing { position:absolute; width:218px; right:0; top:0; transform-origin:top right; transform:scale(.43) rotate(-5deg); margin:0 }
  .hero { position:relative; display:block; margin-bottom:20px }
  .hero p { font-size:16px }
  .settings { flex-direction:column; align-items:stretch; gap:18px }
  .settings select { width:100% }
  .primary,.secondary { padding:12px 15px; font-size:15px }
- #passage { height:198px; font-size:17px }
+ #passage { height:225px; font-size:17px }
  #choices { gap:16px }
  #choices .link { width:100%; text-align:left }
 }
 @media(max-width:390px) { .drawing { transform:scale(.37) } h1 { font-size:41px } }
+@media(max-width:350px) { .drawing { display:none } #actions { flex-wrap:wrap } }
