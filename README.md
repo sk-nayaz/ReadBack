@@ -2,7 +2,9 @@
 
 Read a short passage, hide it, and explain what you remember in Hindi or English. ReadBack asks three questions, one at a time. Each answer comes back with a line from the original passage. You can retry immediately or save the question for tomorrow.
 
-Built for the Sarvam Year-End Hackathon, Resolution 01 · Read More Books.
+Solo project for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) · December 25–30, 2026 · **Resolution 01 — Read More Books**.
+
+ReadBack is for readers who read in English and find it easier to explain what they remember in Hindi. Read a paragraph in one language, answer in another, and use the original sentence to see which detail you missed.
 
 ## Run locally
 
@@ -14,7 +16,7 @@ Choose Hindi and start recall. Try answering the first question with “बा�
 
 ### Connect Sarvam
 
-1. Get a key from [Indus](https://indus.sarvam.ai/key-management).
+1. Open [API Keys in Indus](https://indus.sarvam.ai/key-management), choose your workspace and create a key named ReadBack. Copy the value immediately. Sarvam shows it only once.
 2. If `.env` does not exist, copy `.env.example` to `.env`. Put the key after `SARVAM_API_KEY=` in `.env` and save. An environment variable of the same name takes precedence.
 3. Refresh the page. Paste up to 4,000 characters containing three distinct details. Choose a language and start.
 4. Use **Listen** to hear the question. Type or record up to 25 seconds, edit the transcript, and choose **Check answer**. Recording needs microphone permission. Typed answers work independently.
