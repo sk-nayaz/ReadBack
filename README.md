@@ -8,6 +8,8 @@ ReadBack is for readers who read in English and find it easier to explain what t
 
 [Try ReadBack online](https://readback-ldlz.onrender.com). Choose తెలుగు · Telugu to hear a question, record or type an answer, and review the source line.
 
+Practice supports ten Indian languages plus English. Use **Translate passage** (Mayura, up to 1,000 characters) or **Import book page** (Document AI, one PNG/JPEG page up to 3 MB). The original passage stays available for grounded questions.
+
 ## Run locally
 
 Use Node.js 22.13 or newer. The app uses Node's built-in HTTP server and browser APIs. From the ReadBack directory, run `npm start` and open [ReadBack](http://127.0.0.1:3218/). Set `PORT` to use a different local port.

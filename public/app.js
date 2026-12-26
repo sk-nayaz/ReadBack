@@ -108,6 +108,8 @@ function updatePassage() {
   const sample = [sampleText, habitText].includes(text.trim())
   el('length').textContent = text.length + ' / 4,000'
   el('source').textContent = sample ? (text.trim() === habitText ? 'Sample · Building a reading habit' : 'Sample · Mira’s garden') : 'Up to 4,000 characters'
+  el('input-tools').hidden = !configured
+  el('translation').hidden = true
   el('teach').hidden = !configured
   el('begin').className = configured ? 'link' : 'primary'
   el('sample').textContent = sample ? 'Clear passage' : 'Use sample'
@@ -134,7 +136,15 @@ function teachBack() {
   const prompts = {
     'en-IN': ['Teach me like I’m new to this. What’s the main idea, and why does it matter?', '', 'When and how will you put this idea into practice?'],
     'hi-IN': ['मुझे ऐसे समझाइए जैसे मैं पहली बार यह पढ़ रहा हूँ। मुख्य विचार क्या है और यह क्यों मायने रखता है?', '', 'आप यह विचार कब और कैसे आज़माएँगे?'],
-    'te-IN': ['నేను దీని గురించి మొదటిసారి వింటున్నానని అనుకోండి. ఇందులో ముఖ్యమైన ఆలోచన ఏమిటి? అది ఎందుకు ముఖ్యం?', '', 'ఈ ఆలోచనను మీరు ఎప్పుడు, ఎలా ఆచరణలో పెడతారు?']
+    'te-IN': ['నేను దీని గురించి మొదటిసారి వింటున్నానని అనుకోండి. ఇందులో ముఖ్యమైన ఆలోచన ఏమిటి? అది ఎందుకు ముఖ్యం?', '', 'ఈ ఆలోచనను మీరు ఎప్పుడు, ఎలా ఆచరణలో పెడతారు?'],
+    'bn-IN': ['মূল ধারণাটি কী এবং কেন তা গুরুত্বপূর্ণ?', '', 'এই ধারণাটি কখন এবং কীভাবে কাজে লাগাবেন?'],
+    'gu-IN': ['મુખ્ય વિચાર શું છે અને તે કેમ મહત્વનો છે?', '', 'આ વિચારનો ઉપયોગ તમે ક્યારે અને કેવી રીતે કરશો?'],
+    'kn-IN': ['ಮುಖ್ಯ ವಿಚಾರ ಏನು ಮತ್ತು ಅದು ಏಕೆ ಮುಖ್ಯ?', '', 'ಈ ವಿಚಾರವನ್ನು ಯಾವಾಗ ಮತ್ತು ಹೇಗೆ ಬಳಸುತ್ತೀರಿ?'],
+    'ml-IN': ['പ്രധാന ആശയം എന്താണ്? അത് എന്തുകൊണ്ട് പ്രധാനമാണ്?', '', 'ഈ ആശയം എപ്പോൾ എങ്ങനെ പ്രയോഗിക്കും?'],
+    'mr-IN': ['मुख्य कल्पना काय आहे आणि ती का महत्त्वाची आहे?', '', 'ही कल्पना तुम्ही कधी आणि कशी वापराल?'],
+    'od-IN': ['ମୁଖ୍ୟ ଧାରଣା କଣ ଓ ଏହା କାହିଁକି ଗୁରୁତ୍ୱପୂର୍ଣ୍ଣ?', '', 'ଏହି ଧାରଣାକୁ କେବେ ଓ କିପରି ବ୍ୟବହାର କରିବେ?'],
+    'pa-IN': ['ਮੁੱਖ ਵਿਚਾਰ ਕੀ ਹੈ ਅਤੇ ਇਹ ਕਿਉਂ ਮਹੱਤਵਪੂਰਨ ਹੈ?', '', 'ਇਸ ਵਿਚਾਰ ਨੂੰ ਤੁਸੀਂ ਕਦੋਂ ਅਤੇ ਕਿਵੇਂ ਵਰਤੋਗੇ?'],
+    'ta-IN': ['முக்கிய கருத்து என்ன? அது ஏன் முக்கியமானது?', '', 'இந்தக் கருத்தை எப்போது எப்படி நடைமுறைப்படுத்துவீர்கள்?']
   }[lang]
   startSession(prompts.map(question => ({ question, passage, lang })), false, true)
 }
@@ -149,7 +159,7 @@ function begin() {
       return notify('Connect Sarvam for your own passage or choose “Use sample”.')
     }
     return startSession(sampleItems.map(item => ({
-      question: item[lang.split('-')[0]], quote: item.quote, lang, passage
+      question: item[lang.split('-')[0]] || item.en, quote: item.quote, lang: item[lang.split('-')[0]] ? lang : 'en-IN', passage
     })))
   }
   run('Writing three questions…', async () => {
@@ -168,7 +178,7 @@ function renderQuestion() {
     if (n <= index) segment.className = 'on'
     return segment
   }))
-  el('locale').textContent = { 'hi-IN': 'हिन्दी', 'te-IN': 'తెలుగు', 'en-IN': 'English' }[current.lang]
+  el('locale').textContent = { 'hi-IN': 'हिन्दी', 'te-IN': 'తెలుగు', 'en-IN': 'English', 'bn-IN': 'বাংলা', 'gu-IN': 'ગુજરાતી', 'kn-IN': 'ಕನ್ನಡ', 'ml-IN': 'മലയാളം', 'mr-IN': 'मराठी', 'od-IN': 'ଓଡ଼ିଆ', 'pa-IN': 'ਪੰਜਾਬੀ', 'ta-IN': 'தமிழ்' }[current.lang]
   el('question').lang = current.lang
   el('question').textContent = current.question
   el('answer').value = ''
@@ -409,6 +419,27 @@ el('toggleMode').onclick = () => {
   el('toggleMode').textContent = configured ? 'Practice with the offline sample' : 'Return to live practice'
   notify()
   updatePassage()
+}
+el('translate').onclick = () => run('Translating passage…', async () => {
+  const text = el('passage').value.trim()
+  if (!text) throw new Error('Enter a passage first.')
+  if (text.length > 1000) throw new Error('Choose a passage of up to 1,000 characters to translate.')
+  const result = await request('translate', el('language').value, { text })
+  el('translation').textContent = result.text
+  el('translation').hidden = false
+})
+el('import-page').onclick = () => el('page-file').click()
+el('page-file').onchange = () => {
+  const file = el('page-file').files[0]
+  el('page-file').value = ''
+  if (!file) return
+  run('Reading your book page…', async () => {
+    if (file.size > 3000000) throw new Error('Choose an image smaller than 3 MB.')
+    const result = await request('document', el('language').value, file)
+    el('passage').value = result.text
+    updatePassage()
+    if (result.truncated) notify('Imported the first 4,000 characters. Review the text before practicing.')
+  })
 }
 el('begin').onclick = begin
 el('teach').onclick = teachBack
