@@ -8,6 +8,7 @@ const pages = new Map([
   ['/style.css', ['style.css', 'text/css']]
 ])
 const languages = { 'hi-IN': 'Hindi in Devanagari', 'en-IN': 'English' }
+const host = process.env.HOST || '127.0.0.1'
 const port = Number(process.env.PORT || 3218)
 
 async function apiKey() {
@@ -174,4 +175,4 @@ createServer(async (req, res) => {
     res.statusCode = err instanceof AppError ? err.status : 502
     res.end(JSON.stringify({error: err instanceof AppError ? err.message : 'Unable to complete this request. Check your connection and retry.'}))
   }
-}).listen(port, '127.0.0.1', () => console.log('ReadBack running at http://127.0.0.1:' + port))
+}).listen(port, host, () => console.log('ReadBack listening on port ' + port))
