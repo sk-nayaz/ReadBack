@@ -103,11 +103,62 @@ async function request(path, lang, data) {
   return result
 }
 
+// Original short readings paired with suggested textbook sections.
+const path = [
+  ['DBMS','Database indexes','Read about B+ trees in Database System Concepts. Look for the cost of faster reads.',
+   'Think of a library catalogue. An index on a student ID lets a database locate matching rows without scanning the entire table. A B+ tree keeps keys sorted, so it also supports range searches. The trade-off is extra storage and extra work on writes, because inserting a row also requires updating the index.'],
+  ['OS','Deadlock','Read the deadlocks chapter of Operating System Concepts. Trace which lock each thread holds.',
+   'Thread A holds the printer lock and waits for the scanner lock. Thread B holds the scanner lock and waits for the printer lock. Neither can proceed because each needs a resource the other will not release. Requiring every thread to acquire the printer lock before the scanner lock prevents this circular wait.'],
+  ['Networks','Reliable delivery','Read about reliable data transfer in Computer Networking: A Top-Down Approach. Track a lost acknowledgement.',
+   'A sender transmits one packet and waits for an acknowledgement. If the acknowledgement is lost, the sender cannot tell whether the packet arrived. It retransmits the packet after a timeout. A sequence number lets the receiver recognise a duplicate and acknowledge it again without delivering the same data twice.'],
+  ['OOP','Polymorphism','Read about interfaces in Head First Java. Find what changes when you add a new implementation.',
+   'A checkout calls pay on a Payment interface. A card and a wallet implement pay differently. At runtime the actual object determines which implementation runs. The checkout depends only on the interface, so adding another payment method does not require changing the checkout logic.'],
+  ['DSA','Binary search','Read about binary search in Grokking Algorithms. Identify the assumption behind each step.',
+   'Binary search compares a target with the middle element of a sorted array. If the target is smaller, the middle element and everything to its right can be discarded. Each comparison roughly halves the remaining search space, giving logarithmic search time. Without sorted order, discarding that half could lose the target.']
+]
+const progressKey = 'readback.placements.v1'
+let completed = new Set()
+try { completed = new Set(JSON.parse(localStorage.getItem(progressKey) || '[]')) } catch {}
+const topic = el('topic')
+function roadmap() {
+  const selected = topic.value || '0'
+  topic.replaceChildren(...path.map(([subject,title], i) =>
+    new Option((completed.has(subject) ? '✓ ' : '') + (i+1) + ' · ' + subject + ' — ' + title, i)),
+    new Option('My own reading', 'custom'))
+  topic.value = selected
+  el('done').textContent = path.filter(([subject]) => completed.has(subject)).length + ' / 5 practised'
+}
+roadmap()
+let custom = ''
+topic.onchange = () => {
+  el('passage').value = path[topic.value]?.[3] ?? custom
+  updatePassage()
+}
+function interview() {
+  const passage = el('passage').value.trim()
+  if (!passage) return notify('Choose a reading or paste a book section first.')
+  const lang = el('language').value
+  run('Preparing a question from your reading…', async () => {
+    const {question} = await request('interview', 'en-IN', {passage, stage:'open'})
+    const base = {mock:true, passage, question, lang:'en-IN', subject:path[topic.value]?.[0]}
+    startSession([{...base,lang}, {...base}, {...base}])
+  })
+}
+el('mock').onclick = interview
+el('playModel').onclick = () => listen(el('english').textContent, 'en-IN')
+
 function updatePassage() {
   const text = el('passage').value
+  el('road').hidden = el('mock').hidden = !configured
+  const n = path.findIndex(row => row[3] === text)
+  topic.value = n < 0 ? 'custom' : String(n)
+  if (configured && n < 0) custom = text
+  el('guide').textContent = path[n]?.[2] || 'Paste a book section or import a page for a custom interview.'
   const sample = [sampleText, habitText].includes(text.trim())
   el('length').textContent = text.length + ' / 4,000'
   el('source').textContent = sample ? (text.trim() === habitText ? 'Sample · Building a reading habit' : 'Sample · Mira’s garden') : 'Up to 4,000 characters'
+  if (n >= 0) el('source').textContent = 'ReadBack original · ' + path[n][0]
+  el('sample').hidden = configured && n >= 0
   el('input-tools').hidden = !configured
   el('translation').hidden = true
   el('teach').hidden = !configured
@@ -199,6 +250,15 @@ function renderQuestion() {
     el('record').hidden = true
     el('help').textContent = 'Your plan and a source line stay in Review on this device.'
   }
+  el('model').hidden = true
+  if (current.mock) {
+    el('progress').textContent = ['1 / 3 · Explain','2 / 3 · English retry','3 / 3 · Follow-up'][index]
+    el('question').lang = 'en'
+    el('locale').textContent = 'Answer in ' + el('locale').textContent
+    el('skip').hidden = true
+    el('check').textContent = 'Get feedback'
+    if (index === 1) el('help').textContent = 'Answer the same question in English from memory. Record up to 25 seconds or type.'
+  }
   el('question').focus({ preventScroll: true })
 }
 
@@ -240,6 +300,17 @@ function checkAnswer() {
   const current = questions[index]
   const answer = el('answer').value.trim()
   if (!answer) return notify('Add a response first.')
+  if (current.mock) return run('Checking against the reading…', async () => {
+    const result = await request('interview', current.lang, {
+      passage:current.passage, question:current.question, answer
+    })
+    current.quote = result.quote
+    if (index === 1) questions[2].question = result.followup
+    el('model').hidden = false
+    el('english').textContent = result.english
+    feedback(result.status, result.note)
+    el('next').textContent = ['Try in English →','Follow-up →','Finish →'][index]
+  })
   if (teaching && index === 2) return finishLesson(answer)
   if (teaching) return run('Thinking about your explanation…', async () => {
     const result = await request('teach', current.lang, {
@@ -269,6 +340,7 @@ function finishLesson(plan) {
     save()
   }
   show('finish')
+  el('new').textContent = 'New passage →'
   el('summary').textContent = plan ? 'Come back tomorrow and check your plan in Review.' : 'You explained the idea and answered a follow-up.'
   const cards = [card({question: explanation, quote}, 'In your words', false)]
   if (plan) cards.push(card({question: plan, quote: questions[1].quote}, 'My next step', false))
@@ -284,6 +356,17 @@ function advance(remembered) {
   const total = results.filter(Boolean).length
   el('summary').textContent = total + ' of ' + results.length + ' remembered. ' +
     (total === results.length ? 'All caught up.' : 'Revisit the saved questions in Review.')
+  if (questions[0].mock) {
+    const subject = questions[0].subject
+    if (subject) {
+      completed.add(subject)
+      roadmap()
+      try { localStorage.setItem(progressKey, JSON.stringify([...completed])) }
+      catch { notify('Roadmap progress lasts for this visit only.') }
+    }
+    el('summary').textContent = (subject || 'Custom reading') + ' interview complete. ' + total + ' of 3 responses marked correct. Revisit the source lines below.'
+    el('new').textContent = 'Back to reading →'
+  } else el('new').textContent = 'New passage →'
   el('results').replaceChildren(...questions.map((item, n) =>
     card(item, results[n] ? 'Remembered' : 'Saved for review', false)))
 }
@@ -334,10 +417,9 @@ function review() {
     item.due <= Date.now() ? 'Due today' : 'Review ' + new Date(item.due).toLocaleDateString(undefined, {month:'short',day:'numeric'}), true)))
 }
 
-function listen(text) {
-  const current = questions[index]
+function listen(text, lang = questions[index].lang) {
   run('Preparing audio…', async () => {
-    const result = await request('speech', current.lang, { text })
+    const result = await request('speech', lang, { text })
     playback.src = 'data:audio/wav;base64,' + result.audio
     await playback.play()
   })
@@ -444,7 +526,7 @@ el('page-file').onchange = () => {
 el('begin').onclick = begin
 el('teach').onclick = teachBack
 el('record').onclick = record
-el('hear').onclick = () => listen(el('question').textContent)
+el('hear').onclick = () => listen(el('question').textContent, questions[index].mock ? 'en-IN' : questions[index].lang)
 el('hearNote').onclick = () => listen(el('note').textContent)
 el('skip').onclick = () => teaching ? finishLesson('') : feedback('missed', questions[index].lang === 'te-IN'
   ? 'కింద ఉన్న వాక్యాన్ని చదివి, గుర్తు చేసుకుని మళ్లీ సమాధానం చెప్పండి.'
@@ -457,6 +539,7 @@ el('later').onclick = () => advance(false)
 el('next').onclick = () => advance(['correct','compare'].includes(verdict))
 el('again').onclick = () => startSession(questions, reviewing, teaching)
 el('new').onclick = () => {
+  if (questions[0].mock) return show('start')
   el('passage').value = ''
   updatePassage()
   show('start')
@@ -468,7 +551,7 @@ el('begin').disabled = true
 try {
   const response = await fetch('/api/status')
   configured = (await response.json()).configured
-  if (configured && el('passage').value === sampleText) el('passage').value = habitText
+  if (configured && el('passage').value === sampleText) el('passage').value = path.find(([subject]) => !completed.has(subject))?.[3] || path[0][3]
   el('toggleMode').hidden = !configured
 } catch {
   notify('Unable to reach the server. Sample mode is available.')

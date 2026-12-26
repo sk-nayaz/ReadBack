@@ -89,6 +89,26 @@ async function handleText(key, url, data, lang) {
   }
   const passage = field(data.passage, 4000)
   const language = languages[lang]
+  if (url === '/api/interview') {
+    const lines = Array.from(new Intl.Segmenter('en', {granularity:'sentence'}).segment(passage),
+      ({segment}) => segment.trim())
+    const reading = lines.map((line, i) => [i + 1, line])
+    const opening = data.stage === 'open'
+    const input = opening ? {reading} : {
+      reading, question: field(data.question, 400), answer: field(data.answer, 1200)
+    }
+    const task = opening
+      ? 'Ask one concise English placement interview question about the central concept. It must be answerable from this reading alone. Return JSON with question.'
+      : `Coach a CS placement candidate. Accept concise paraphrases and mixed languages. Judge technical accuracy against the reading only. Return JSON with status (correct, partial, missed or uncertain), note (speak directly to the learner in ${language}. Name a concrete detail they actually got right. Only mention a gap if genuinely absent from their answer. If correct, acknowledge why, do not invent omissions or give instructions to a coach), english (a natural spoken English model answer, at most 45 words, preserving correct ideas and correcting errors using the reading), source (integer sentence number supporting the answer), followup (a different English interview question probing a specific detail in their answer or a gap, answerable from the reading). If evidence is insufficient use uncertain and explicitly state the limitation in english. For English practice give a wording tip if useful. Never assess pronunciation from text.`
+    const result = await chat(key, task, input)
+    if (opening && validText(result?.question, 400)) return {question: result.question}
+    const quote = lines[Number(result?.source) - 1]
+    if (!opening && validText(quote, 600) && validText(result.note, 650) &&
+        validText(result.english, 650) && validText(result.followup, 400) &&
+        ['correct','partial','missed','uncertain'].includes(result.status))
+      return {quote, note: result.note, english: result.english, followup: result.followup, status: result.status}
+    throw new AppError('Could not verify the interview response. Try a shorter reading or retry.', 422)
+  }
   if (url === '/api/teach') {
     const explanation = field(data.answer, 1200)
     const question = field(data.question, 400)
@@ -200,7 +220,7 @@ createServer(async (req, res) => {
     }
     if (url === '/api/status' && req.method === 'GET')
       return res.end(JSON.stringify({ configured: Boolean(await apiKey()) }))
-    if (req.method !== 'POST' || !['/api/questions','/api/feedback','/api/speech','/api/transcribe','/api/teach','/api/translate','/api/document'].includes(url))
+    if (req.method !== 'POST' || !['/api/interview','/api/questions','/api/feedback','/api/speech','/api/transcribe','/api/teach','/api/translate','/api/document'].includes(url))
       throw new AppError('Page not found.',404)
     if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host)
       throw new AppError('Open ReadBack directly.',403)

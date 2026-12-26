@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ReadBack · Reading practice</title>
+  <title>ReadBack · Reading for placements</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
@@ -19,13 +19,18 @@
     <section id="start">
       <div class="hero">
         <div>
-          <h1>What stayed<br>with <em>you?</em></h1>
-          <p>Teach an idea from your reading in English or ten Indian languages. Then decide where you’ll use it.</p>
+          <h1>From the page<br>to the <em>interview.</em></h1>
+          <p>Read a section, explain it in your language, then practise answering in English.</p>
         </div>
         <div class="drawing" aria-hidden="true">
           <div class="sun"></div><div class="spark">✦</div>
           <div class="stack"><i></i><i></i><i></i></div>
         </div>
+      </div>
+      <div id="road" hidden>
+        <div class="row"><label for="topic">Placement roadmap</label><span id="done"></span></div>
+        <select id="topic" aria-describedby="done"></select>
+        <p id="guide"></p>
       </div>
       <div class="sheet">
         <div class="row">
@@ -37,11 +42,14 @@
         <div class="row small" id="input-tools" hidden><button class="link" id="translate">Translate passage</button><button class="link" id="import-page">Import book page</button><input id="page-file" type="file" accept="image/png,image/jpeg" hidden></div>
         <p id="translation" class="foot" hidden></p>
         <div class="settings">
-          <div><label for="language">Practice language</label>
+          <div><label for="language">Answer language</label>
             <select id="language"><option value="en-IN">English</option><option value="hi-IN">हिन्दी · Hindi</option><option value="te-IN">తెలుగు · Telugu</option><option value="bn-IN">বাংলা · Bengali</option><option value="gu-IN">ગુજરાતી · Gujarati</option><option value="kn-IN">ಕನ್ನಡ · Kannada</option><option value="ml-IN">മലയാളം · Malayalam</option><option value="mr-IN">मराठी · Marathi</option><option value="od-IN">ଓଡ଼ିଆ · Odia</option><option value="pa-IN">ਪੰਜਾਬੀ · Punjabi</option><option value="ta-IN">தமிழ் · Tamil</option></select>
           </div>
+          <button id="mock" class="primary" hidden>Start mock interview →</button>
+        </div>
+        <div class="row alternatives">
           <button class="link" id="begin">Three-question quiz</button>
-          <button class="primary" id="teach" hidden>Teach Me Back <span>→</span></button>
+          <button class="link" id="teach" hidden>Teach Me Back <span>→</span></button>
         </div>
       </div>
       <button class="link" id="toggleMode" hidden>Practice with the offline sample</button>
@@ -65,6 +73,10 @@
         <div id="feedback" hidden>
           <div class="row"><h3 id="verdict" tabindex="-1"></h3><button class="link voice" id="hearNote">Listen</button></div>
           <p id="note"></p>
+          <div id="model" hidden>
+            <div class="row"><strong>One way to say it in English</strong><button class="link" id="playModel">Listen</button></div>
+            <p id="english" lang="en"></p>
+          </div>
           <div class="kicker">From the passage</div>
           <blockquote id="quote"></blockquote>
           <div class="row" id="choices">

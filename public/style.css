@@ -96,3 +96,45 @@ blockquote { margin:8px 0 0; padding:10px 16px; background:#f4f3e9; border-left:
 }
 @media(max-width:390px) { .drawing { transform:scale(.37) } h1 { font-size:41px } }
 @media(max-width:350px) { .drawing { display:none } #actions { flex-wrap:wrap } }
+
+/* Reading desk */
+body { font-family:'Segoe UI',sans-serif }
+h1,h2,h3,#home,textarea,blockquote { font-family:inherit }
+h1,h2,h3 { font-weight:600; text-wrap:balance }
+h1 { font-size:48px; line-height:1.05 }
+.hero p { margin-top:12px; font-size:16px; max-width:440px }
+.hero { margin-bottom:24px }
+nav { height:64px }
+main { margin-top:24px }
+#road { margin-bottom:16px }
+#topic { width:100%; font-weight:600; padding:0 8px }
+#done,#guide { color:var(--muted); font-size:14px }
+#guide { margin-top:8px }
+.sheet,.card { border-radius:16px; box-shadow:none }
+.sheet { padding:24px }
+#passage { height:152px; font:16px/1.55 'Segoe UI',sans-serif; padding:12px }
+.alternatives { border-top:1px solid var(--line); margin-top:16px; padding-top:12px; flex-wrap:wrap }
+#model { background:#edf2e8; padding:16px; margin:16px 0; border-radius:8px }
+#english { margin-top:8px }
+#input-tools,.settings,#actions { flex-wrap:wrap }
+#mock { flex:1 }
+button { transition:background-color .18s,color .18s }
+button:active { transform:translateY(1px) }
+#notice:not(:empty) { position:sticky; bottom:8px; background:var(--paper); padding:8px; border:1px solid var(--line); border-radius:8px }
+@media(max-width:640px){
+  main { margin-top:16px }
+  nav { height:56px }
+  h1 { font-size:30px }
+  .hero { margin-bottom:16px }
+  .hero p { margin-top:8px; font-size:14px }
+  .drawing { transform:scale(.34) }
+  .sheet { padding:16px }
+  #passage { height:144px; margin-top:8px }
+  .settings { margin-top:12px; gap:12px }
+  .alternatives,.small { gap:8px; font-size:12px }
+  .link { font-size:14px }
+  #guide { line-height:1.4 }
+  #topic { font-size:14px }
+  #input-tools button { font-size:12px }
+}
+@media(prefers-reduced-motion:reduce){ button { transition:none } }

@@ -32,3 +32,11 @@ Choose Hindi and start recall. Try answering the first question with “बा�
 - [Saaras v4](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/overview) transcribes a short recording. [Bulbul v4 Flash](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/overview) reads questions and feedback.
 - Live sessions send the supplied material and recordings to Sarvam. Use text and audio you have permission to share. The local server keeps the API key on the server and processes requests in memory.
 - Review stores the question, source quote, language and next review time in this browser. Use **Review → Clear all** to remove them. A review session uses the saved excerpt for context.
+
+## Placement reading practice
+
+Choose DBMS, operating systems, networking, OOP or algorithms. Each stop pairs an original mini-reading with a suggested textbook topic. Choose My own reading to paste a section or import an image you can share.
+
+Select an answer language and start a mock interview. Answer the English question by voice or text, compare your response with the quoted reading and listen to an English example. Retry from memory in English and answer a follow-up based on that retry. Feedback is based on text, including editable transcripts. It does not measure pronunciation or predict hiring outcomes.
+
+Completing all three responses marks a built-in reading as practised in this browser, regardless of score. Custom readings do not count toward the five topics. The quiz and Teach Me Back remain available below the interview button.
