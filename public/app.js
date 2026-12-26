@@ -597,6 +597,7 @@ function unreadPage(){
   return [...library.pages,...originalPages].find(p=>!library.visits[p.id])
 }
 function nextReading(){
+  if(questions[index]?.challenge){const next=dueMemories()[0];return next ? closeBook(next) : openDesk()}
   const next=unreadPage()
   if(next){library.selected=next.id;persistLibrary();openDesk()}
   else el('addPage').click()
@@ -680,7 +681,7 @@ async function assessReading(current,answer){
     el('model').hidden=false
     el('english').textContent=result.english
     el('help').textContent=memory?memory.progress+' · Next recall '+new Date(memory.due).toLocaleDateString():'The passage could not settle this answer.'
-    el('next').textContent=unreadPage()?'Read next page →':'Add your next page →'
+    el('next').textContent=current.challenge ? (dueMemories().length?'Next memory challenge →':'Back to reading →') : unreadPage()?'Read next page →':'Add your next page →'
     el('englishRetry').hidden=current.lang==='en-IN'
     el('retry').textContent='Explain again'
     persistLibrary()
