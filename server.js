@@ -7,7 +7,7 @@ const pages = new Map([
   ['/app.js', ['app.js', 'text/javascript']],
   ['/style.css', ['style.css', 'text/css']]
 ])
-const languages = { 'hi-IN': 'Hindi in Devanagari', 'en-IN': 'English' }
+const languages = { 'hi-IN': 'Hindi in Devanagari', 'en-IN': 'English', 'te-IN': 'Telugu in Telugu script' }
 const host = process.env.HOST || '127.0.0.1'
 const port = Number(process.env.PORT || 3218)
 
@@ -72,7 +72,7 @@ async function handleText(key, url, data, lang) {
   if (url === '/api/speech') {
     const { audios } = await sarvam(key, 'text-to-speech', {
       model: 'bulbul:v4-flash', language_code: lang, text: field(data.text, 650),
-      speaker: lang === 'hi-IN' ? 'simran_hi_assistant' : 'simran_en_customer',
+      speaker: { 'hi-IN': 'simran_hi_assistant', 'en-IN': 'simran_en_customer', 'te-IN': 'kavitha_te_conversation' }[lang],
       output_audio_codec: 'wav'
     })
     if (!audios?.[0]) throw new AppError('No audio returned. Please retry.', 502)
@@ -106,7 +106,8 @@ async function handleText(key, url, data, lang) {
     }))
     if (!Array.isArray(items) || items.length !== 3 ||
         !items.every(item => validText(item.question, 400) && /\p{L}/u.test(item.question) &&
-          (lang !== 'hi-IN' || /[\u0900-\u097f]/.test(item.question)) && validText(item.quote, 600) && passage.includes(item.quote)) ||
+          (lang !== 'hi-IN' || /[\u0900-\u097f]/.test(item.question)) &&
+          (lang !== 'te-IN' || /\p{Script=Telugu}/u.test(item.question)) && validText(item.quote, 600) && passage.includes(item.quote)) ||
         new Set(items.map(item => item.question.trim())).size !== 3)
       throw new AppError('I couldn’t verify three questions. Try a passage with more details or retry.', 422)
     return { items }
@@ -127,7 +128,7 @@ async function api(req, url) {
   const key = await apiKey()
   if (!key) throw new AppError('Connect a Sarvam key and refresh, or use the sample session.', 503)
   const lang = req.headers['x-language']
-  if (!Object.hasOwn(languages, lang)) throw new AppError('Choose Hindi or English.')
+  if (!Object.hasOwn(languages, lang)) throw new AppError('Choose Hindi, Telugu or English.')
   const audio = url === '/api/transcribe'
   let size = 0
   const chunks = []

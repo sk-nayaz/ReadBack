@@ -3,16 +3,19 @@ const sampleItems = [
   {
     en: 'Why did Mira move the seedlings indoors?',
     hi: 'मीरा पौधों को घर के अंदर क्यों ले गई?',
+    te: 'మీరా మొక్కలను ఇంట్లోకి ఎందుకు తీసుకెళ్లింది?',
     quote: 'Mira moved the seedlings indoors to protect them from the frost.'
   },
   {
     en: 'Where did she put the pots the next morning?',
     hi: 'अगली सुबह उसने गमले कहाँ रखे?',
+    te: 'మరుసటి ఉదయం మీరా కుండలను ఎక్కడ పెట్టింది?',
     quote: 'The next morning she lined up the pots beside a sunny window.'
   },
   {
     en: 'How did she tell when the plants needed water?',
     hi: 'वह कैसे पता लगाती थी कि पौधों को पानी की ज़रूरत है?',
+    te: 'మొక్కలకు నీరు అవసరమని మీరా ఎలా తెలుసుకుంది?',
     quote: 'She pressed a finger into the soil and watered only the pots that felt dry.'
   }
 ]
@@ -128,12 +131,11 @@ function teachBack() {
   const passage = el('passage').value.trim()
   if (!passage) return notify('Paste a paragraph or choose the sample.')
   const lang = el('language').value
-  const hindi = lang === 'hi-IN'
-  const prompts = [
-    hindi ? 'मुझे ऐसे समझाइए जैसे मैं पहली बार यह पढ़ रहा हूँ। मुख्य विचार क्या है और यह क्यों मायने रखता है?' : 'Teach me like I’m new to this. What’s the main idea, and why does it matter?',
-    '',
-    hindi ? 'आप यह विचार कब और कैसे आज़माएँगे?' : 'When and how will you put this idea into practice?'
-  ]
+  const prompts = {
+    'en-IN': ['Teach me like I’m new to this. What’s the main idea, and why does it matter?', '', 'When and how will you put this idea into practice?'],
+    'hi-IN': ['मुझे ऐसे समझाइए जैसे मैं पहली बार यह पढ़ रहा हूँ। मुख्य विचार क्या है और यह क्यों मायने रखता है?', '', 'आप यह विचार कब और कैसे आज़माएँगे?'],
+    'te-IN': ['నేను దీని గురించి మొదటిసారి వింటున్నానని అనుకోండి. ఇందులో ముఖ్యమైన ఆలోచన ఏమిటి? అది ఎందుకు ముఖ్యం?', '', 'ఈ ఆలోచనను మీరు ఎప్పుడు, ఎలా ఆచరణలో పెడతారు?']
+  }[lang]
   startSession(prompts.map(question => ({ question, passage, lang })), false, true)
 }
 
@@ -147,7 +149,7 @@ function begin() {
       return notify('Connect Sarvam for your own passage or choose “Use sample”.')
     }
     return startSession(sampleItems.map(item => ({
-      question: lang === 'hi-IN' ? item.hi : item.en, quote: item.quote, lang, passage
+      question: item[lang.split('-')[0]], quote: item.quote, lang, passage
     })))
   }
   run('Writing three questions…', async () => {
@@ -166,7 +168,7 @@ function renderQuestion() {
     if (n <= index) segment.className = 'on'
     return segment
   }))
-  el('locale').textContent = current.lang === 'hi-IN' ? 'हिन्दी' : 'English'
+  el('locale').textContent = { 'hi-IN': 'हिन्दी', 'te-IN': 'తెలుగు', 'en-IN': 'English' }[current.lang]
   el('question').lang = current.lang
   el('question').textContent = current.question
   el('answer').value = ''
@@ -413,7 +415,9 @@ el('teach').onclick = teachBack
 el('record').onclick = record
 el('hear').onclick = () => listen(el('question').textContent)
 el('hearNote').onclick = () => listen(el('note').textContent)
-el('skip').onclick = () => teaching ? finishLesson('') : feedback('missed', questions[index].lang === 'hi-IN'
+el('skip').onclick = () => teaching ? finishLesson('') : feedback('missed', questions[index].lang === 'te-IN'
+  ? 'కింద ఉన్న వాక్యాన్ని చదివి, గుర్తు చేసుకుని మళ్లీ సమాధానం చెప్పండి.'
+  : questions[index].lang === 'hi-IN'
   ? 'नीचे दी गई पंक्ति पढ़ें, फिर याद करके जवाब दें।'
   : 'Read the source line once, then try again from memory.')
 el('check').onclick = checkAnswer

@@ -1,10 +1,12 @@
 # ReadBack
 
-Teach an idea from your reading in Hindi or English. ReadBack asks a follow-up based on your explanation, shows evidence from the text and lets you save one action for tomorrow. A three-question quiz is also available.
+Teach an idea from your reading in Telugu, Hindi or English. ReadBack asks a follow-up based on your explanation, shows evidence from the text and lets you save one action for tomorrow. A three-question quiz is also available.
 
 Solo project for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) · December 25–30, 2026 · **Resolution 01 — Read More Books**.
 
-ReadBack is for readers who read in English and find it easier to explain what they remember in Hindi. Read a paragraph in one language, answer in another, and use the original sentence to see which detail you missed.
+ReadBack is for readers who read in English and find it easier to explain what they remember in Telugu or Hindi. Read a paragraph in one language, answer in another, and use the original sentence to see which detail you missed.
+
+[Try ReadBack online](https://readback-ldlz.onrender.com). Choose తెలుగు · Telugu to hear a question, record or type an answer, and review the source line.
 
 ## Run locally
 
