@@ -549,7 +549,7 @@ el('skip').onclick = () => teaching ? finishLesson('') : feedback('missed', ques
 el('check').onclick = checkAnswer
 el('retry').onclick = renderQuestion
 el('later').onclick = () => advance(false)
-el('next').onclick = () => questions[index]?.reading ? openDesk() : advance(['correct','compare'].includes(verdict))
+el('next').onclick = () => questions[index]?.reading ? nextReading() : advance(['correct','compare'].includes(verdict))
 el('again').onclick = () => startSession(questions, reviewing, teaching)
 el('new').onclick = () => {
   if (questions[0].mock) return openDesk()
@@ -572,8 +572,12 @@ try {
 updatePassage()
 el('begin').disabled = false
 
+const originalPages = [
+  {id:'democracy',book:'Sample reading',section:'Democracy',text:'In a democracy, people have a say in how they are governed. They can elect representatives and question their decisions. Imagine a town choosing how to spend its budget. Residents can debate a new park, vote for a council, and later ask how the money was spent.'},
+  {id:'socialism',book:'Sample reading',section:'Socialism',text:'Socialism is a family of ideas about who should own and control the things used to produce goods and services. One example is a bakery owned by its workers. Together they can decide what to make and how to share the earnings. Socialists differ on how widely this model should apply.'}
+]
 const libraryKey = 'readback.library.v1'
-const originalPages = path.map(([subject,title,,text])=>({id:subject,book:'ReadBack reader',section:title,text}))
+const legacyPages = path.map(([subject,title,,text])=>({id:subject,book:'ReadBack reader',section:title,text}))
 let library = {pages:[], memories:[], selected:'DBMS',lang:'en-IN', visits:{}}
 try { Object.assign(library, JSON.parse(localStorage.getItem(libraryKey) || '{}')) } catch {}
 function persistLibrary() {
@@ -589,12 +593,22 @@ function nextReview(days) {
   date.setDate(date.getDate()+days)
   return date.getTime()
 }
+function unreadPage(){
+  return [...library.pages,...originalPages].find(p=>!library.visits[p.id])
+}
+function nextReading(){
+  const next=unreadPage()
+  if(next){library.selected=next.id;persistLibrary();openDesk()}
+  else el('addPage').click()
+}
 function openDesk(){
   el('loadingDesk').hidden=true
   show('desk')
   const current = selectedPage()
   el('shelf').replaceChildren(...pages().map(p=>new Option(p.book+' · '+p.section+(library.visits[p.id]?' ✓':''),p.id)))
   el('shelf').value=current.id
+  el('readingTitle').textContent=current.section
+  el('readingBook').textContent=current.book
   el('pageText').textContent=current.text
   el('readerLang').value=library.lang
   el('journal').open=false
@@ -605,7 +619,7 @@ function openDesk(){
   el('due').textContent='Try today’s memory challenge · '+due
   el('entries').replaceChildren(...library.memories.map(m=>{
     const entry=document.createElement('p')
-    const page=pages().find(p=>p.id===m.page)
+    const page=[...pages(),...legacyPages].find(p=>p.id===m.page)
     entry.textContent=[page.book+' · '+page.section,m.claim && 'You said “'+m.claim+'”','From the book: '+m.quote,m.progress,'Next recall · '+new Date(m.due).toLocaleDateString()].filter(Boolean).join('\n')
     return entry
   }))
@@ -636,7 +650,7 @@ el('storePage').onclick=()=>{
   library.pages.push(page);library.selected=page.id;openDesk();persistLibrary()
 }
 function closeBook(memory){
-  const page=memory?pages().find(p=>p.id===memory.page):selectedPage()
+  const page=memory?[...pages(),...legacyPages].find(p=>p.id===memory.page):selectedPage()
   startSession([{reading:true,challenge:!!memory,memoryId:memory?.id,page:page.id,lang:library.lang,passage:page.text,
     question:memory?.question || 'With the book closed, explain the main idea and one detail that supports it.'}])
 }
@@ -666,7 +680,7 @@ async function assessReading(current,answer){
     el('model').hidden=false
     el('english').textContent=result.english
     el('help').textContent=memory?memory.progress+' · Next recall '+new Date(memory.due).toLocaleDateString():'The passage could not settle this answer.'
-    el('next').textContent='Back to reading →'
+    el('next').textContent=unreadPage()?'Read next page →':'Add your next page →'
     el('englishRetry').hidden=current.lang==='en-IN'
     el('retry').textContent='Explain again'
     persistLibrary()

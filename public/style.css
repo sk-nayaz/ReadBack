@@ -148,3 +148,11 @@ button:active { transform:translateY(1px) }
 #add input:not([hidden]) { padding:10px; font:inherit }
 #desk .small { margin-top:12px }
 #entries p { margin:12px 0; white-space:pre-line; overflow-wrap:anywhere }
+
+#desk .hero h1 { font:500 clamp(32px,6vw,52px)/1.12 Georgia,serif;letter-spacing:-.045em }
+#desk .sheet { background:#efeee5;border:1px solid #d6d4c6;padding:clamp(16px,3vw,28px) }
+#desk .folio { margin:18px 0;padding:clamp(20px,4vw,40px);background:#fffdf6;border-left:4px solid #ae4d30;border-radius:2px 12px 12px 2px }
+#readingBook { color:#86472e;font-weight:650;font-size:14px }
+#readingTitle {font:500 clamp(30px,5vw,42px)/1.1 Georgia,serif;margin:8px 0 16px}
+#pageText {margin:0;font-size:clamp(18px,2vw,21px)}
+#desk .folio:has(#pageText[hidden]) {display:none}
