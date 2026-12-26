@@ -138,3 +138,13 @@ button:active { transform:translateY(1px) }
   #input-tools button { font-size:12px }
 }
 @media(prefers-reduced-motion:reduce){ button { transition:none } }
+
+#desk article { margin:16px 0 }
+#shelf { width:100% }
+#pageText { white-space:pre-wrap; overflow-wrap:anywhere; margin:24px 0; font:20px/1.65 Georgia,serif }
+#readerLang { display:inline-block; margin:0 12px 12px }
+#desk details { text-align:left; margin:20px 0 }
+#add input:not([hidden]),#add label { display:block; width:100%; margin:8px 0 }
+#add input:not([hidden]) { padding:10px; font:inherit }
+#desk .small { margin-top:12px }
+#entries p { margin:12px 0; white-space:pre-line; overflow-wrap:anywhere }

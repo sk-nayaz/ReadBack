@@ -68,6 +68,17 @@ function validText(value, length) {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= length
 }
 
+function recallNote(status,lang,claim) {
+  // Render feedback from the verified verdict. Free-form summaries can misattribute a claim.
+  const messages = {
+    'hi-IN':['आपकी व्याख्या पाठ से मेल खाती है।','अपने उत्तर में नीचे दिए गए वाक्य का विवरण भी जोड़ें।','अपने इन शब्दों की तुलना नीचे दिए गए पाठ से करें।','इस अंश को फिर पढ़कर अपने शब्दों में समझाएँ।','इस उत्तर की जाँच के लिए पाठ में पर्याप्त जानकारी नहीं है।'],
+    'te-IN':['మీ వివరణ పాఠంతో సరిపోతుంది.','కింద ఉన్న వాక్యంలోని వివరాన్ని కూడా మీ వివరణలో చేర్చండి.','మీ మాటలను కింద ఉన్న పాఠంతో పోల్చండి.','ఈ భాగాన్ని మళ్లీ చదివి మీ మాటల్లో చెప్పండి.','ఈ సమాధానాన్ని తనిఖీ చేయడానికి పాఠంలో తగిన సమాచారం లేదు.'],
+    'en-IN':['Your explanation agrees with the reading.','Add the detail in the source line below.','Compare these words from your answer with the source line below.','Reread this line, then explain it from memory.','The passage gives too little evidence to assess this answer.']
+  }
+  const message=(messages[lang] || messages['en-IN'])[['correct','partial','misconception','missed','uncertain'].indexOf(status)]
+  return status === 'misconception' ? message+' “'+claim+'”' : message
+}
+
 async function handleText(key, url, data, lang) {
   if (url === '/api/speech') {
     const { audios } = await sarvam(key, 'text-to-speech', {
@@ -89,24 +100,36 @@ async function handleText(key, url, data, lang) {
   }
   const passage = field(data.passage, 4000)
   const language = languages[lang]
+  if (url === '/api/recall' || (url === '/api/interview' && data.stage !== 'open')) {
+    const answer = field(data.answer, 1200)
+    const question = field(data.question, 400)
+    const lines = Array.from(new Intl.Segmenter('en', {granularity:'sentence'}).segment(passage), x => x.segment.trim())
+    const result = await chat(key,
+      `Evaluate only the requested concept, in any language. An explicit claim opposite to the book is misconception even if another part is right. A missing detail is partial. Use missed for no recall, uncertain for insufficient evidence, correct for accurate paraphrases. Return a JSON object with these exact keys. status must be exactly one string from ["misconception","partial","missed","uncertain","correct"]. claim (exact verbatim substring from answer containing the contradiction for misconception; empty otherwise), source (exactly ONE integer, never a list; choose the single most relevant sentence even if multiple apply), note (direct second-person coaching in ${language}; distinguish what they said from what the reading says; ignore grammar), english (a fluent first-person model answer to the question as the reader might say it; do not describe the reader), followup (one standalone English recall question about the book fact. Never ask about the earlier answer, the learner, or the mistake. Do not reveal the answer). Never attribute an unstated claim to the reader.`,
+      {reading:lines.map((line,i)=>[i+1,line]), question, answer})
+    const source = Array.isArray(result?.source) ? result.source[0] : result?.source
+    const quote = lines[Number(source) - 1]
+    if (!quote || !['misconception','correct','partial','missed','uncertain'].includes(result.status) ||
+        !validText(result.note,650) || !validText(result.english,650) || !validText(result.followup,400) ||
+        (result.status === 'misconception' && (!validText(result.claim,1200) || !answer.includes(result.claim))))
+      throw new AppError('Could not verify the feedback against your words and the reading. Please retry.',422)
+    if (result.status === 'misconception') {
+      const audit = await chat(key,
+        'Independently assess the student answer to the question. Would the cited words, read in their full context, actually contradict the source? Treat translations and paraphrases as equivalent. Return JSON with verdict exactly contradiction, correct, partial, or uncertain. Use correct for an accurate and sufficient answer. An omitted detail is partial.',
+        {passage,question,answer,citedWords:result.claim,source:quote})
+      if (!['contradiction','correct','partial','uncertain'].includes(audit?.verdict))
+        throw new AppError('Could not verify the correction. Please retry.',422)
+      if (audit.verdict !== 'contradiction') result.status = audit.verdict
+    }
+    return {status:result.status, claim:result.status === 'misconception' ? result.claim : '', quote,
+      note:recallNote(result.status,lang,result.claim), english:result.english, followup:result.followup}
+  }
   if (url === '/api/interview') {
     const lines = Array.from(new Intl.Segmenter('en', {granularity:'sentence'}).segment(passage),
       ({segment}) => segment.trim())
     const reading = lines.map((line, i) => [i + 1, line])
-    const opening = data.stage === 'open'
-    const input = opening ? {reading} : {
-      reading, question: field(data.question, 400), answer: field(data.answer, 1200)
-    }
-    const task = opening
-      ? 'Ask one concise English placement interview question about the central concept. It must be answerable from this reading alone. Return JSON with question.'
-      : `Coach a CS placement candidate. Accept concise paraphrases and mixed languages. Judge technical accuracy against the reading only. Return JSON with status (correct, partial, missed or uncertain), note (speak directly to the learner in ${language}. Name a concrete detail they actually got right. Only mention a gap if genuinely absent from their answer. If correct, acknowledge why, do not invent omissions or give instructions to a coach), english (a natural spoken English model answer, at most 45 words, preserving correct ideas and correcting errors using the reading), source (integer sentence number supporting the answer), followup (a different English interview question probing a specific detail in their answer or a gap, answerable from the reading). If evidence is insufficient use uncertain and explicitly state the limitation in english. For English practice give a wording tip if useful. Never assess pronunciation from text.`
-    const result = await chat(key, task, input)
-    if (opening && validText(result?.question, 400)) return {question: result.question}
-    const quote = lines[Number(result?.source) - 1]
-    if (!opening && validText(quote, 600) && validText(result.note, 650) &&
-        validText(result.english, 650) && validText(result.followup, 400) &&
-        ['correct','partial','missed','uncertain'].includes(result.status))
-      return {quote, note: result.note, english: result.english, followup: result.followup, status: result.status}
+    const result = await chat(key,'Ask one concise English placement interview question about the central concept, answerable from the reading alone. Return JSON with question.',{reading})
+    if (validText(result?.question,400)) return {question:result.question}
     throw new AppError('Could not verify the interview response. Try a shorter reading or retry.', 422)
   }
   if (url === '/api/teach') {
@@ -116,7 +139,7 @@ async function handleText(key, url, data, lang) {
     const lines = Array.from(new Intl.Segmenter('en', {granularity:'sentence'}).segment(passage),
       ({segment}, i) => [i + 1, segment.trim()])
     const result = await chat(key,
-      `You are a curious student learning from the reader. Compare their explanation with the numbered reading. Focus on understanding the main idea, accept paraphrases. Give one short specific observation on what they captured or missed. If unsupported, say what is unclear. Pick the most relevant sentence as evidence. Ask one short follow-up about WHY or HOW, based on a specific detail in their explanation, without giving away the answer. Return JSON with keys note (observation), source (integer sentence number), followup (question). Write both texts in ${language}.`,
+      `Address the reader directly. Never say they mentioned a detail unless their exact words establish it. Distinguish contradictions from omissions. Compare their explanation with the numbered reading. Focus on understanding the main idea, accept paraphrases. Give one short specific observation on what they captured or missed. If unsupported, say what is unclear. Pick the most relevant sentence as evidence. Ask one short follow-up about WHY or HOW, based on a specific detail in their explanation, without giving away the answer. Return JSON with keys note (observation), source (integer sentence number), followup (question). Write both texts in ${language}.`,
       {reading: lines, previous, question, explanation})
     const quote = lines[Number(result?.source) - 1]?.[1]
     if (!quote || !validText(result.note, 650) || !validText(result.followup, 400))
@@ -220,7 +243,7 @@ createServer(async (req, res) => {
     }
     if (url === '/api/status' && req.method === 'GET')
       return res.end(JSON.stringify({ configured: Boolean(await apiKey()) }))
-    if (req.method !== 'POST' || !['/api/interview','/api/questions','/api/feedback','/api/speech','/api/transcribe','/api/teach','/api/translate','/api/document'].includes(url))
+    if (req.method !== 'POST' || !['/api/recall','/api/interview','/api/questions','/api/feedback','/api/speech','/api/transcribe','/api/teach','/api/translate','/api/document'].includes(url))
       throw new AppError('Page not found.',404)
     if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host)
       throw new AppError('Open ReadBack directly.',403)

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ReadBack · Reading for placements</title>
+  <title>ReadBack · Your reading companion</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
@@ -16,7 +16,26 @@
     </nav>
   </header>
   <main>
-    <section id="start">
+    <section id="desk">
+      <div class="hero"><div><h1>Where did you<br><em>leave off?</em></h1><p>Read a page. Close the book. Explain what stayed with you.</p></div></div>
+      <button id="due" class="primary" hidden></button>
+      <article class="sheet">
+        <div class="row"><label for="shelf">Your reading</label><button id="addPage" class="link">Add a page</button></div>
+        <select id="shelf"></select><button id="resumePage" class="link" hidden>Continue reading this page →</button><p id="pageText"></p>
+        <label for="readerLang">Explain in</label><select id="readerLang"></select>
+        <button id="closeBook" class="primary">Close the book →</button>
+        <p class="small">Your reading and answers go to Sarvam for feedback. Progress stays in this browser.</p>
+      </article>
+      <details id="journal"><summary>My mistakes and recall history</summary><div id="entries"></div></details>
+      <button class="link" id="placement">Placement practice and other modes →</button>
+    </section>
+    <section id="add" hidden><button class="link" id="cancelPage">← Reading</button><h2>Add a book page</h2><div class="sheet">
+      <label for="bookName">Book title</label><input id="bookName" maxlength="100">
+      <label for="pageName">Page or section</label><input id="pageName" maxlength="80">
+      <p class="small">Page images go to Sarvam for text extraction.</p><button class="link" id="scan">Scan or upload a page</button><input type="file" accept="image/jpeg,image/png" id="scanFile" hidden>
+      <label for="newText">Reading text</label><textarea id="newText" maxlength="4000"></textarea>
+      <button class="primary" id="storePage">Save and read →</button></div></section>
+    <section id="start" hidden>
       <div class="hero">
         <div>
           <h1>From the page<br>to the <em>interview.</em></h1>
@@ -80,7 +99,7 @@
           <div class="kicker">From the passage</div>
           <blockquote id="quote"></blockquote>
           <div class="row" id="choices">
-            <button class="link" id="retry">Try again</button>
+            <button class="link" id="englishRetry" hidden>Try in English</button><button class="link" id="retry">Try again</button>
             <button class="secondary" id="later">Review later</button>
             <button class="primary" id="next">Next →</button>
           </div>

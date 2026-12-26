@@ -40,3 +40,9 @@ Choose DBMS, operating systems, networking, OOP or algorithms. Each stop pairs a
 Select an answer language and start a mock interview. Answer the English question by voice or text, compare your response with the quoted reading and listen to an English example. Retry from memory in English and answer a follow-up based on that retry. Feedback is based on text, including editable transcripts. It does not measure pronunciation or predict hiring outcomes.
 
 Completing all three responses marks a built-in reading as practised in this browser, regardless of score. Custom readings do not count toward the five topics. The quiz and Teach Me Back remain available below the interview button.
+
+## Close the Book
+
+Pick a short reading or save a book title, page number and your own passage. A photo can supply the text. Close the book and explain it by voice or text. Feedback pairs a verified passage sentence with your exact words when the tutor detects a contradiction. Retry after reading the correction.
+
+Your selected page, practised sections, corrections and recall dates stay in this browser. Return the next calendar day to answer a question before revealing the page. Successful delayed recalls return after 3, 7 and then 14 days. Placement interviews and the other practice modes are available separately.

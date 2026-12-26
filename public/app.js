@@ -24,7 +24,7 @@ const habitText = 'A habit is easier to start when the first step takes little e
 let teaching = false
 let explanation = ''
 const statuses = {
-  correct: 'Well remembered', partial: 'Almost there', missed: 'One to revisit',
+  misconception: 'A misconception to correct', correct: 'Well remembered', partial: 'Almost there', missed: 'One to revisit',
   uncertain: 'Insufficient evidence', compare: 'How close were you?'
 }
 const storageKey = 'readback.review.v1'
@@ -250,6 +250,8 @@ function renderQuestion() {
     el('record').hidden = true
     el('help').textContent = 'Your plan and a source line stay in Review on this device.'
   }
+  el('englishRetry').hidden=true
+  el('retry').textContent = 'Try again'
   el('model').hidden = true
   if (current.mock) {
     el('progress').textContent = ['1 / 3 · Explain','2 / 3 · English retry','3 / 3 · Follow-up'][index]
@@ -258,6 +260,12 @@ function renderQuestion() {
     el('skip').hidden = true
     el('check').textContent = 'Get feedback'
     if (index === 1) el('help').textContent = 'Answer the same question in English from memory. Record up to 25 seconds or type.'
+  }
+  if (current.reading) {
+    el('progress').textContent = current.challenge ? 'Delayed recall' : 'Book closed'
+    el('skip').hidden = true
+    el('check').textContent = 'Check my understanding'
+    el('help').textContent = 'Explain from memory. Type or record, then check your transcript.'
   }
   el('question').focus({ preventScroll: true })
 }
@@ -288,7 +296,7 @@ function feedback(status, note) {
   el('feedback').hidden = false
   el('later').hidden = status !== 'compare'
   el('next').textContent = status === 'compare' ? 'Got it' : index + 1 === questions.length ? 'Finish →' : 'Next →'
-  if (!teaching && status !== 'compare') updateSaved(current, status !== 'correct')
+  if (!current.reading && !teaching && status !== 'compare') updateSaved(current, status !== 'correct')
   el('help').textContent = !canSave ? 'Local storage unavailable. Review cards last for this visit only.'
     : status === 'compare' ? 'Choose “Review later” to save this question on this device.'
     : status !== 'correct' ? 'Saved for review on this device.' : ''
@@ -300,6 +308,7 @@ function checkAnswer() {
   const current = questions[index]
   const answer = el('answer').value.trim()
   if (!answer) return notify('Add a response first.')
+  if (current.reading) return assessReading(current,answer)
   if (current.mock) return run('Checking against the reading…', async () => {
     const result = await request('interview', current.lang, {
       passage:current.passage, question:current.question, answer
@@ -365,7 +374,11 @@ function advance(remembered) {
       catch { notify('Roadmap progress lasts for this visit only.') }
     }
     el('summary').textContent = (subject || 'Custom reading') + ' interview complete. ' + total + ' of 3 responses marked correct. Revisit the source lines below.'
+    el('results').replaceChildren(card(questions[1], results[1] ? (results[0] ? 'Explained in English' : 'Corrected on retry') : 'Practise again', false),
+      card(questions[2], results[2] ? 'Follow-up understood' : 'Revisit the follow-up', false))
+    if (results[1]) updateSaved(questions[0], false)
     el('new').textContent = 'Back to reading →'
+    return
   } else el('new').textContent = 'New passage →'
   el('results').replaceChildren(...questions.map((item, n) =>
     card(item, results[n] ? 'Remembered' : 'Saved for review', false)))
@@ -478,8 +491,8 @@ async function record() {
   }
 }
 
-el('home').onclick = el('back').onclick = () => show('start')
-el('exit').onclick = () => reviewing ? review() : show('start')
+el('home').onclick = el('back').onclick = () => openDesk()
+el('exit').onclick = () => questions[index]?.reading ? openDesk() : reviewing ? review() : show('start')
 el('review').onclick = review
 el('clear').onclick = () => {
   if (!confirm('Remove all saved questions from this browser?')) return
@@ -536,10 +549,10 @@ el('skip').onclick = () => teaching ? finishLesson('') : feedback('missed', ques
 el('check').onclick = checkAnswer
 el('retry').onclick = renderQuestion
 el('later').onclick = () => advance(false)
-el('next').onclick = () => advance(['correct','compare'].includes(verdict))
+el('next').onclick = () => questions[index]?.reading ? openDesk() : advance(['correct','compare'].includes(verdict))
 el('again').onclick = () => startSession(questions, reviewing, teaching)
 el('new').onclick = () => {
-  if (questions[0].mock) return show('start')
+  if (questions[0].mock) return openDesk()
   el('passage').value = ''
   updatePassage()
   show('start')
@@ -558,3 +571,104 @@ try {
 }
 updatePassage()
 el('begin').disabled = false
+
+const libraryKey = 'readback.library.v1'
+const originalPages = path.map(([subject,title,,text])=>({id:subject,book:'ReadBack reader',section:title,text}))
+let library = {pages:[], memories:[], selected:'DBMS',lang:'en-IN', visits:{}}
+try { Object.assign(library, JSON.parse(localStorage.getItem(libraryKey) || '{}')) } catch {}
+function persistLibrary() {
+  try {localStorage.setItem(libraryKey,JSON.stringify(library))}
+  catch {notify('Browser storage is unavailable. This session will last until you close the page.')}
+}
+const pages = () => [...originalPages,...library.pages]
+const selectedPage = () => pages().find(p=>p.id===library.selected) || originalPages[0]
+const dueMemories = () => library.memories.filter(m=>m.due<=Date.now())
+function nextReview(days) {
+  const date = new Date()
+  date.setHours(0,0,0,0)
+  date.setDate(date.getDate()+days)
+  return date.getTime()
+}
+function openDesk(){
+  show('desk')
+  const current = selectedPage()
+  el('shelf').replaceChildren(...pages().map(p=>new Option(p.book+' · '+p.section+(library.visits[p.id]?' ✓':''),p.id)))
+  el('shelf').value=current.id
+  el('pageText').textContent=current.text
+  el('readerLang').value=library.lang
+  el('journal').open=false
+  const due=dueMemories().length
+  el('pageText').hidden=el('closeBook').hidden=!!due
+  el('resumePage').hidden=!due
+  el('due').hidden=!due
+  el('due').textContent='Try today’s memory challenge · '+due
+  el('entries').replaceChildren(...library.memories.map(m=>{
+    const entry=document.createElement('p')
+    const page=pages().find(p=>p.id===m.page)
+    entry.textContent=[page.book+' · '+page.section,m.claim && 'You said “'+m.claim+'”','From the book: '+m.quote,m.progress,'Next recall · '+new Date(m.due).toLocaleDateString()].filter(Boolean).join('\n')
+    return entry
+  }))
+  if (!library.memories.length) el('entries').textContent='Your first recall will appear here.'
+}
+el('readerLang').replaceChildren(...Array.from(el('language').options,o=>new Option(o.text,o.value)))
+el('readerLang').onchange=()=>{library.lang=el('readerLang').value;persistLibrary()}
+el('shelf').onchange=()=>{library.selected=el('shelf').value;persistLibrary();openDesk()}
+el('placement').onclick=()=>show('start')
+el('englishRetry').onclick=()=>{questions[index].lang='en-IN';renderQuestion()}
+el('cancelPage').onclick=openDesk
+el('addPage').onclick=()=>{show('add');el('bookName').value=selectedPage().book==='ReadBack reader'?'':selectedPage().book;el('pageName').value='';el('newText').value=''}
+el('scan').onclick=()=>el('scanFile').click()
+el('scanFile').onchange=()=>{
+  const file=el('scanFile').files[0]
+  el('scanFile').value=''
+  if(file) run('Reading the page…',async()=>{
+    if(file.size>3000000) throw new Error('Choose a JPEG or PNG under 3 MB.')
+    const result=await request('document',library.lang,file)
+    el('newText').value=result.text
+    notify('Check the imported text before saving.'+(result.truncated?' Only the first 4,000 characters fit.':''))
+  })
+}
+el('storePage').onclick=()=>{
+  const book=el('bookName').value.trim(),section=el('pageName').value.trim(),text=el('newText').value.trim()
+  if(!book || !section || !text) return notify('Add a title, a page or section, and some text.')
+  const page={id:crypto.randomUUID(),book,section,text}
+  library.pages.push(page);library.selected=page.id;openDesk();persistLibrary()
+}
+function closeBook(memory){
+  const page=memory?pages().find(p=>p.id===memory.page):selectedPage()
+  startSession([{reading:true,challenge:!!memory,memoryId:memory?.id,page:page.id,lang:library.lang,passage:page.text,
+    question:memory?.question || 'With the book closed, explain the main idea and one detail that supports it.'}])
+}
+el('resumePage').onclick=()=>{el('resumePage').hidden=true;el('pageText').hidden=el('closeBook').hidden=false}
+el('closeBook').onclick=()=>closeBook()
+el('due').onclick=()=>{const memory=dueMemories()[0];if(memory)closeBook(memory)}
+async function assessReading(current,answer){
+  return run('Comparing your explanation with the page…',async()=>{
+    const result=await request('recall',current.lang,{passage:current.passage,question:current.question,answer})
+    current.quote=result.quote
+    let memory=library.memories.find(m=>m.id===current.memoryId)
+    if (!memory && result.status!=='uncertain'){
+      memory={id:crypto.randomUUID(),page:current.page,question:result.followup,successes:0,claim:'',quote:result.quote,due:nextReview(1)}
+      library.memories.push(memory)
+      current.memoryId=memory.id
+    }
+    if(memory && result.status!=='uncertain'){
+      if(result.claim && !memory.claim) {memory.claim=result.claim;memory.quote=result.quote;memory.question=result.followup}
+      const delayed=current.challenge && memory.due<=Date.now() && !current.attempted
+      if(delayed) memory.successes=result.status==='correct'?memory.successes+1:0
+      memory.progress=result.status==='correct'?(delayed?'Recalled independently':memory.claim?'Corrected during practice':'Explained today'):statuses[result.status]
+      memory.due=nextReview(delayed && result.status==='correct'?[3,7,14][Math.min(memory.successes-1,2)]:1)
+    }
+    current.attempted=true
+    library.visits[current.page]=Date.now()
+    feedback(result.status,result.note)
+    el('model').hidden=false
+    el('english').textContent=result.english
+    el('help').textContent=memory?memory.progress+' · Next recall '+new Date(memory.due).toLocaleDateString():'The passage could not settle this answer.'
+    el('next').textContent='Back to reading →'
+    el('englishRetry').hidden=current.lang==='en-IN'
+    el('retry').textContent='Explain again'
+    persistLibrary()
+  })
+}
+openDesk()
