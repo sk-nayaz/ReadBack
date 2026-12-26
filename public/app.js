@@ -590,6 +590,7 @@ function nextReview(days) {
   return date.getTime()
 }
 function openDesk(){
+  el('loadingDesk').hidden=true
   show('desk')
   const current = selectedPage()
   el('shelf').replaceChildren(...pages().map(p=>new Option(p.book+' · '+p.section+(library.visits[p.id]?' ✓':''),p.id)))
