@@ -46,3 +46,28 @@ Completing all three responses marks a built-in reading as practised in this bro
 Pick a short reading or save a book title, page number and your own passage. A photo can supply the text. Close the book and explain it by voice or text. Feedback pairs a verified passage sentence with your exact words when the tutor detects a contradiction. Retry after reading the correction.
 
 Your selected page, practised sections, corrections and recall dates stay in this browser. Return the next calendar day to answer a question before revealing the page. Successful delayed recalls return after 3, 7 and then 14 days. Placement interviews and the other practice modes are available separately.
+
+## Day 3 language checks
+
+Tested on the [live app](https://readback-ldlz.onrender.com/) on 27 December 2026. Each row passed passage translation, speech generation, transcription into the expected script, and recall using the transcript. The reading screen returned **Well remembered** with the exact source sentence for all ten. These are single-sentence checks with synthetic speech. Accent coverage, pronunciation quality and full interface localization were outside this test.
+
+| Language | Code | Result | Actual transcript |
+|---|---|---|---|
+| Hindi | hi-IN | Pass | सूर्य की रोशनी गर्मी प्रदान करती है, जो तरल पानी को जलवाष्प में बदल देती है। |
+| Telugu | te-IN | Pass | సూర్యరశ్మి ద్రవ నీటిని నీటి ఆవిరిగా మార్చే వేడిని అందిస్తుంది. |
+| Bengali | bn-IN | Pass | সূর্যালোক তাপ সরবরাহ করে যা তরল জলকে জলীয় বাষ্পে পরিণত করে। |
+| Gujarati | gu-IN | Pass | સૂર્યપ્રકાશ ગરમી પૂરી પાડે છે જે પ્રવાહી પાણીને પાણીના વરાળમાં ફેરવે છે. |
+| Kannada | kn-IN | Pass | ಸೂರ್ಯನ ಬೆಳಕು ದ್ರವ ನೀರನ್ನು ನೀರಿನ ಆವಿಯಾಗಿ ಪರಿವರ್ತಿಸುವ ಶಾಖವನ್ನು ಒದಗಿಸುತ್ತದೆ. |
+| Malayalam | ml-IN | Pass | സൂര്യപ്രകാശം ദ്രവരൂപത്തിലുള്ള ജലത്തെ ജലവാതകമാക്കി മാറ്റുന്ന ചൂട് നൽകുന്നു. |
+| Marathi | mr-IN | Pass | सूर्यप्रकाश उष्णता पुरवतो ज्यामुळे द्रवरूपी पाणी पाण्याच्या वाफेत बदलते। |
+| Odia | od-IN | Pass | ସୂର୍ଯ୍ୟକିରଣ ଉତ୍ତାପ ଯୋଗାଏ ଯାହା ତରଳ ଜଳକୁ ଜଳ ବାଷ୍ପରେ ପରିଣତ କରେ। |
+| Punjabi | pa-IN | Pass | ਸੂਰਜ ਦੀ ਰੌਸ਼ਨੀ ਗਰਮੀ ਪ੍ਰਦਾਨ ਕਰਦੀ ਹੈ, ਜੋ ਤਰਲ ਪਾਣੀ ਨੂੰ ਪਾਣੀ ਦੀ ਭਾਫ਼ ਵਿੱਚ ਬਦਲ ਦਿੰਦੀ ਹੈ। |
+| Tamil | ta-IN | Pass | சூரிய ஒளி திரவ நீரை நீராவியாக மாற்றும் வெப்பத்தை வழங்குகிறது. |
+
+### Repeat the check
+
+1. Use this source sentence for every language: **Sunlight supplies heat that turns liquid water into water vapour.**
+2. Open **Placement practice and other modes**, paste the source, select the answer language and choose **Translate passage**.
+3. Return home, add the English sentence as a book page, select the same answer language and choose **Close the book**.
+4. Record an explanation in the selected language, inspect the transcript, then choose **Check my understanding**. Verify the meaning and compare the quoted evidence with your source.
+5. To replicate the automated audio input, send the translation to `POST /api/speech`, encode the returned WAV as WebM, and send it to `POST /api/transcribe`. Both calls use the selected locale in the `X-Language` header. Enter the resulting transcript in step 4. This isolates service behavior from microphone hardware.
