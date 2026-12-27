@@ -71,3 +71,7 @@ Tested on the [live app](https://readback-ldlz.onrender.com/) on 27 December 202
 3. Return home, add the English sentence as a book page, select the same answer language and choose **Close the book**.
 4. Record an explanation in the selected language, inspect the transcript, then choose **Check my understanding**. Verify the meaning and compare the quoted evidence with your source.
 5. To replicate the automated audio input, send the translation to `POST /api/speech`, encode the returned WAV as WebM, and send it to `POST /api/transcribe`. Both calls use the selected locale in the `X-Language` header. Enter the resulting transcript in step 4. This isolates service behavior from microphone hardware.
+
+## Sarvam Prism contradiction check
+
+When the reading tutor flags a misconception in Close the Book or a placement interview, ReadBack sends the full answer, exact cited words and reading to Sarvam Prism through the Decisions API. Prism independently classifies the answer. A top probability below 0.75 yields an uncertain verdict. An unavailable verifier prompts a retry before a mistake can be saved.
