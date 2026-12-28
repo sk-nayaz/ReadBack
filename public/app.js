@@ -443,14 +443,15 @@ function listen(text, lang = questions[index].lang) {
   })
 }
 
-async function record() {
+async function record(note = false) {
+  const button = el(note ? 'dictate' : 'record')
   if (recording) {
     if (recording.state === 'recording') recording.stop()
     return
   }
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder)
     return notify('Recording is unavailable here. Type your answer instead.')
-  const lang = questions[index].lang
+  const lang = note ? el('noteLang').value : questions[index].lang
   playback.pause()
   lock(true)
   let stream
@@ -465,27 +466,27 @@ async function record() {
     let seconds = 25
     timer = setInterval(() => {
       seconds--
-      el('record').textContent = 'Stop · ' + seconds + 's'
+      button.textContent = 'Stop · ' + seconds + 's'
       if (seconds <= 0 && recording?.state === 'recording') recording.stop()
     }, 1000)
     recording.onstop = () => {
       clearInterval(timer)
       stream.getTracks().forEach(track => track.stop())
       recording = null
-      el('record').textContent = 'Record answer'
+      button.textContent = note ? 'Dictate a reading note' : 'Record answer'
       lock(false)
       run('Transcribing…', async () => {
-        const data = await request('transcribe', lang, new Blob(parts, {type}))
-        const answer = el('answer')
-        const combined = (answer.value + ' ' + data.transcript).trim()
+        const data = await request(note ? 'dictate' : 'transcribe', lang, new Blob(parts, {type}))
+        const answer = el(note ? 'newText' : 'answer')
+        const combined = (answer.value + ' ' + (note ? data.text : data.transcript)).trim()
         if (combined.length > answer.maxLength) throw new Error('Your answer is too long. Shorten it and record again.')
         answer.value = combined
-        notify('Check the transcript before sending.')
+        notify(note ? 'Edit your note, then save it for tomorrow.' : 'Check the transcript before sending.')
       })
     }
     recording.start()
-    el('record').disabled = false
-    el('record').textContent = 'Stop · 25s'
+    button.disabled = false
+    button.textContent = 'Stop · 25s'
     notify('Recording…')
   } catch {
     clearInterval(timer)
@@ -543,7 +544,8 @@ el('page-file').onchange = () => {
 }
 el('begin').onclick = begin
 el('teach').onclick = teachBack
-el('record').onclick = record
+el('record').onclick = () => record()
+el('dictate').onclick = () => record(true)
 el('hear').onclick = () => listen(el('question').textContent, questions[index].mock ? 'en-IN' : questions[index].lang)
 el('hearNote').onclick = () => listen(el('note').textContent)
 el('skip').onclick = () => teaching ? finishLesson('') : feedback('missed', questions[index].lang === 'te-IN'
@@ -586,7 +588,7 @@ const legacyPages = path.map(([subject,title,,text])=>({id:subject,book:'ReadBac
 let library = {pages:[], memories:[], selected:'DBMS',lang:'en-IN', visits:{}}
 try { Object.assign(library, JSON.parse(localStorage.getItem(libraryKey) || '{}')) } catch {}
 function persistLibrary() {
-  try {localStorage.setItem(libraryKey,JSON.stringify(library))}
+  try {localStorage.setItem(libraryKey,JSON.stringify(library));return true}
   catch {notify('Browser storage is unavailable. This session will last until you close the page.')}
 }
 const pages = () => [...originalPages,...library.pages]
@@ -637,7 +639,8 @@ el('shelf').onchange=()=>{library.selected=el('shelf').value;persistLibrary();op
 el('placement').onclick=()=>show('start')
 el('englishRetry').onclick=()=>{questions[index].lang='en-IN';renderQuestion()}
 el('cancelPage').onclick=openDesk
-el('addPage').onclick=()=>{show('add');el('bookName').value=selectedPage().book==='ReadBack reader'?'':selectedPage().book;el('pageName').value='';el('newText').value=''}
+el('noteLang').replaceChildren(...Array.from(el('language').options,o=>new Option(o.text,o.value)))
+el('addPage').onclick=()=>{show('add');el('noteLang').value=library.lang;el('bookName').value=selectedPage().book==='ReadBack reader'?'':selectedPage().book;el('pageName').value='';el('newText').value=''}
 el('scan').onclick=()=>el('scanFile').click()
 el('scanFile').onchange=()=>{
   const file=el('scanFile').files[0]
@@ -649,15 +652,23 @@ el('scanFile').onchange=()=>{
     notify('Check the imported text before saving.'+(result.truncated?' Only the first 4,000 characters fit.':''))
   })
 }
-el('storePage').onclick=()=>{
+el('storePage').onclick=()=>savePage(false)
+el('saveNote').onclick=()=>savePage(true)
+function savePage(schedule){
   const book=el('bookName').value.trim(),section=el('pageName').value.trim(),text=el('newText').value.trim()
-  if(!book || !section || !text) return notify('Add a title, a page or section, and some text.')
-  const page={id:crypto.randomUUID(),book,section,text}
+  if(!text || (!schedule && (!book || !section))) return notify('Add a title, a page or section, and some text.')
+  const page={id:crypto.randomUUID(),book:schedule && (!book || book==='Sample reading')?'My notes':book,section:section || text.slice(0,48),text}
+  if(schedule){
+    library.memories.push({id:crypto.randomUUID(),page:page.id,lang:el('noteLang').value,
+      question:'What is the main idea of the passage?',successes:0,claim:'',quote:text,
+      progress:'Saved for tomorrow',due:nextReview(1)})
+  }
   library.pages.push(page);library.selected=page.id;openDesk();persistLibrary()
+  if(schedule && canSave) notify('Reading note saved for tomorrow’s recall on this device.')
 }
 function closeBook(memory){
   const page=memory?[...pages(),...legacyPages].find(p=>p.id===memory.page):selectedPage()
-  startSession([{reading:true,challenge:!!memory,memoryId:memory?.id,page:page.id,lang:library.lang,passage:page.text,
+  startSession([{reading:true,challenge:!!memory,memoryId:memory?.id,page:page.id,lang:memory?.lang || library.lang,passage:page.text,
     question:memory?.question || 'With the book closed, explain the main idea and one detail that supports it.'}])
 }
 el('resumePage').onclick=()=>{el('resumePage').hidden=true;el('pageText').hidden=el('closeBook').hidden=false}

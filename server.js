@@ -226,7 +226,8 @@ async function api(req, url) {
   if (!key) throw new AppError('Connect a Sarvam key and refresh, or use the sample session.', 503)
   const lang = req.headers['x-language']
   if (!Object.hasOwn(languages, lang)) throw new AppError('Choose a supported practice language.')
-  const audio = url === '/api/transcribe'
+  const dictate = url === '/api/dictate'
+  const audio = dictate || url === '/api/transcribe'
   const document = url === '/api/document'
   let size = 0
   const chunks = []
@@ -264,6 +265,14 @@ async function api(req, url) {
     if (!size || !['audio/webm','audio/mp4','audio/ogg'].includes(type)) throw new AppError('Try a different browser or type the answer.')
     const form = new FormData()
     form.set('file', new Blob([body], {type}), 'answer.' + type.split('/')[1])
+    if (dictate) {
+      form.set('language_code',lang)
+      form.set('mode','codemix')
+      form.set('style', JSON.stringify({preset:'light',rules:'Keep the spoken meaning and language of this reading note.'}))
+      const {text} = await sarvam(key,'v2/dictate',form)
+      if (!validText(text,4000)) throw new AppError('No usable note returned. Try a shorter recording or type it.',422)
+      return {text}
+    }
     form.set('model','saaras:v4')
     form.set('mode','transcribe')
     form.set('language_code',lang)
@@ -288,7 +297,7 @@ createServer(async (req, res) => {
     }
     if (url === '/api/status' && req.method === 'GET')
       return res.end(JSON.stringify({ configured: Boolean(await apiKey()) }))
-    if (req.method !== 'POST' || !['/api/recall','/api/interview','/api/questions','/api/feedback','/api/speech','/api/transcribe','/api/teach','/api/translate','/api/document'].includes(url))
+    if (req.method !== 'POST' || !['/api/recall','/api/interview','/api/questions','/api/feedback','/api/speech','/api/transcribe','/api/dictate','/api/teach','/api/translate','/api/document'].includes(url))
       throw new AppError('Page not found.',404)
     if (req.headers.origin && new URL(req.headers.origin).host !== req.headers.host)
       throw new AppError('Open ReadBack directly.',403)

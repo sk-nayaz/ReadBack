@@ -31,6 +31,7 @@ Choose Hindi and start recall. Try answering the first question with “बा�
 ## How the checks work
 
 - [Sarvam 105B](https://docs.sarvam.ai/api/token-factory/chat-completions) generates questions and compares answers with the passage. The server rejects generated quotes that do not occur verbatim in the passage. A matching quote confirms the words are present. Readers can use it to double-check the model’s interpretation.
+- [Sarvam Dictate](https://docs.sarvam.ai/api-reference/dictate/clip) turns a spoken reading note into editable text. Open Add a page, choose Telugu, dictate, edit, and select Save for tomorrow’s recall. Return on the same browser the next day.
 - [Saaras v4](https://docs.sarvam.ai/api/api-guides-tutorials/speech-to-text/overview) transcribes a short recording. [Bulbul v4 Flash](https://docs.sarvam.ai/api/api-guides-tutorials/text-to-speech/overview) reads questions and feedback.
 - Live sessions send the supplied material and recordings to Sarvam. Use text and audio you have permission to share. The local server keeps the API key on the server and processes requests in memory.
 - Review stores the question, source quote, language and next review time in this browser. Use **Review → Clear all** to remove them. A review session uses the saved excerpt for context.

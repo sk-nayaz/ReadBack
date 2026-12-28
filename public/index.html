@@ -34,8 +34,11 @@
       <label for="bookName">Book title</label><input id="bookName" maxlength="100">
       <label for="pageName">Page or section</label><input id="pageName" maxlength="80">
       <p class="small">Page images go to Sarvam for text extraction.</p><button class="link" id="scan">Scan or upload a page</button><input type="file" accept="image/jpeg,image/png" id="scanFile" hidden>
+      <label for="noteLang">Note language</label><select id="noteLang"></select>
+      <button class="link" id="dictate">Dictate a reading note</button><p class="small">Record up to 25 seconds. Sarvam turns your audio into text you can edit below.</p>
       <label for="newText">Reading text</label><textarea id="newText" maxlength="4000"></textarea>
-      <button class="primary" id="storePage">Save and read →</button></div></section>
+      <button class="primary" id="saveNote">Save for tomorrow’s recall</button>
+      <button class="link" id="storePage">Save and read →</button></div></section>
     <section id="start" hidden>
       <div class="hero">
         <div>
