@@ -72,7 +72,7 @@ function recallNote(status,lang,claim) {
   // Render feedback from the verified verdict. Free-form summaries can misattribute a claim.
   const messages = {
     'hi-IN':['आपकी व्याख्या पाठ से मेल खाती है।','अपने उत्तर में नीचे दिए गए वाक्य का विवरण भी जोड़ें।','अपने इन शब्दों की तुलना नीचे दिए गए पाठ से करें।','इस अंश को फिर पढ़कर अपने शब्दों में समझाएँ।','इस उत्तर की जाँच के लिए पाठ में पर्याप्त जानकारी नहीं है।'],
-    'te-IN':['మీ వివరణ పాఠంతో సరిపోతుంది.','కింద ఉన్న వాక్యంలోని వివరాన్ని కూడా మీ వివరణలో చేర్చండి.','మీ మాటలను కింద ఉన్న పాఠంతో పోల్చండి.','ఈ భాగాన్ని మళ్లీ చదివి మీ మాటల్లో చెప్పండి.','ఈ సమాధానాన్ని తనిఖీ చేయడానికి పాఠంలో తగిన సమాచారం లేదు.'],
+    'te-IN':['మీ వివరణ పాఠంతో సరిపోతుంది.','కింద ఉన్న వాక్యంలోని వివరాన్ని కూడా మీ వివరణలో చేర్చండి.','మీ మాటలను కింద ఉన్న పాఠంతో పోల్చండి.','ఈ భాగాన్ని మళ్లీ చదివి మీ మాటల్లో చెప్పండి.','ఈ సమాధానాన్ని నమ్మకంగా అంచనా వేయలేకపోయాను. కింద ఉన్న వాక్యంతో పోల్చి మరోసారి చెప్పండి.'],
     'en-IN':['Your explanation agrees with the reading.','Add the detail in the source line below.','Compare these words from your answer with the source line below.','Reread this line, then explain it from memory.','The passage gives too little evidence to assess this answer.']
   }
   const message=(messages[lang] || messages['en-IN'])[['correct','partial','misconception','missed','uncertain'].indexOf(status)]
@@ -104,9 +104,21 @@ async function handleText(key, url, data, lang) {
     const answer = field(data.answer, 1200)
     const question = field(data.question, 400)
     const lines = Array.from(new Intl.Segmenter('en', {granularity:'sentence'}).segment(passage), x => x.segment.trim())
+    // Give the evaluator a second reading of multilingual speech while retaining the original words.
+    let gloss
+    if (lang !== 'en-IN') {
+      try {
+        const translation = await sarvam(key, 'translate', {
+          input:answer, source_language_code:lang, target_language_code:'en-IN', model:'mayura:v1', mode:'formal'
+        })
+        if (validText(translation.translated_text,4000)) gloss = translation.translated_text
+      } catch {
+        // The original answer remains sufficient input when translation is unavailable.
+      }
+    }
     const result = await chat(key,
-      `Evaluate only the requested concept, in any language. An explicit claim opposite to the book is misconception even if another part is right. A missing detail is partial. Use missed for no recall, uncertain for insufficient evidence, correct for accurate paraphrases. Return a JSON object with these exact keys. status must be exactly one string from ["misconception","partial","missed","uncertain","correct"]. claim (exact verbatim substring from answer containing the contradiction for misconception; empty otherwise), source (exactly ONE integer, never a list; choose the single most relevant sentence even if multiple apply), note (direct second-person coaching in ${language}; distinguish what they said from what the reading says; ignore grammar), english (a fluent first-person model answer to the question as the reader might say it; do not describe the reader), followup (one standalone English recall question about the book fact. Never ask about the earlier answer, the learner, or the mistake. Do not reveal the answer). Never attribute an unstated claim to the reader.`,
-      {reading:lines.map((line,i)=>[i+1,line]), question, answer})
+      `Evaluate only the requested concept, in any language. An explicit claim opposite to the book is misconception even if another part is right. Grade the meaning of the answer in its own language, including colloquial speech, code-switching, typos and speech-to-text fragments. A concrete example can express the central idea implicitly. Accept a sufficient explanation of why something works even if the reader omits the procedure. Partial means a relevant idea is present but a requested detail is missing. Missed means the passage answers the question but the response gives no supported idea. Reserve uncertain for questions the passage itself cannot answer. Correct includes accurate informal paraphrases. Return a JSON object with these exact keys. status must be exactly one string from ["misconception","partial","missed","uncertain","correct"]. claim (exact verbatim substring from answer containing the contradiction for misconception; empty otherwise), source (exactly ONE integer, never a list; choose the single most relevant sentence even if multiple apply), note (direct second-person coaching in ${language}; distinguish what they said from what the reading says; ignore grammar), english (a fluent first-person model answer to the question as the reader might say it; do not describe the reader), followup (one standalone English recall question about the book fact. Never ask about the earlier answer, the learner, or the mistake. Do not reveal the answer). Never attribute an unstated claim to the reader.`,
+      {reading:lines.map((line,i)=>[i+1,line]), question, answer, approximateEnglishTranslation:gloss})
     const source = Array.isArray(result?.source) ? result.source[0] : result?.source
     const quote = lines[Number(source) - 1]
     if (!quote || !['misconception','correct','partial','missed','uncertain'].includes(result.status) ||
@@ -137,8 +149,25 @@ async function handleText(key, url, data, lang) {
       result.status = probability >= 0.75 ? choice : 'uncertain'
       checkedBy = 'sarvam-prism'
     }
+    let reviewedNote = false
+    if (['partial','uncertain'].includes(result.status)) {
+      const review = await chat(key,
+        'Compare meaning in the original answer and the passage. Interpret pronouns and informal translations in context. For a why question, a statement of the consequence of ignoring the requirement is a sufficient reason. For a main idea plus a detail question, credit each supported point independently. Telugu vaalle is plural (the people themselves). Ignore grammar. Return JSON: answerable (boolean: does the passage answer the question?), supportedPoint (EXACT substring copied character-for-character from answer that supports the requested reasoning; never quote the passage here. Empty if the explanation is wrong. For example, finding a middle position is possible regardless of sorting; that claim does not explain safe elimination. Workers owning a bakery is a supporting example, even if the general principle is missing), missing (string: a DISTINCT essential part of the requested explanation still absent; empty when the difference is just terminology, e.g. answer versus target), note (one short coaching sentence in '+language+').',
+        {passage,question,answer})
+      if (typeof review?.answerable === 'boolean' && typeof review.supportedPoint === 'string' &&
+          typeof review.missing === 'string' && validText(review.note,650)) {
+        const excerpt = review.supportedPoint.trim()
+        if (excerpt && answer.includes(excerpt)) {
+          result.status = review.missing.trim() || !review.answerable ? 'partial' : 'correct'
+        } else {
+          result.status = review.answerable ? 'missed' : 'uncertain'
+        }
+        result.note = review.note
+        reviewedNote = true
+      }
+    }
     return {status:result.status, checkedBy, claim:result.status === 'misconception' ? result.claim : '', quote,
-      note:recallNote(result.status,lang,result.claim), english:result.english, followup:result.followup}
+      note:(lang !== 'te-IN' || /[\u0C00-\u0C7F]/u.test(result.note)) && (reviewedNote || !checkedBy) && ['partial','correct'].includes(result.status) ? result.note : recallNote(result.status,lang,result.claim), english:result.english, followup:result.followup}
   }
   if (url === '/api/interview') {
     const lines = Array.from(new Intl.Segmenter('en', {granularity:'sentence'}).segment(passage),

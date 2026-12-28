@@ -366,6 +366,8 @@ function advance(remembered) {
   el('summary').textContent = total + ' of ' + results.length + ' remembered. ' +
     (total === results.length ? 'All caught up.' : 'Revisit the saved questions in Review.')
   if (questions[0].mock) {
+    const conceptCorrect = results[0] || results[1]
+    const concepts = Number(conceptCorrect) + Number(results[2])
     const subject = questions[0].subject
     if (subject) {
       completed.add(subject)
@@ -373,10 +375,13 @@ function advance(remembered) {
       try { localStorage.setItem(progressKey, JSON.stringify([...completed])) }
       catch { notify('Roadmap progress lasts for this visit only.') }
     }
-    el('summary').textContent = (subject || 'Custom reading') + ' interview complete. ' + total + ' of 3 responses marked correct. Revisit the source lines below.'
-    el('results').replaceChildren(card(questions[1], results[1] ? (results[0] ? 'Explained in English' : 'Corrected on retry') : 'Practise again', false),
+    el('summary').textContent = (subject || 'Custom reading') + ' interview complete. ' + concepts + ' of 2 concepts recalled. Revisit the source lines below.'
+    el('results').replaceChildren(card(questions[1], results[1] ? (results[0] ? 'Explained in English' : 'Corrected on retry') : results[0] ? 'Recalled on the first attempt' : 'Practise again', false),
       card(questions[2], results[2] ? 'Follow-up understood' : 'Revisit the follow-up', false))
-    if (results[1]) updateSaved(questions[0], false)
+    if (conceptCorrect) {
+      updateSaved(questions[0], false)
+      updateSaved(questions[1], false)
+    }
     el('new').textContent = 'Back to reading →'
     return
   } else el('new').textContent = 'New passage →'
@@ -680,7 +685,7 @@ async function assessReading(current,answer){
     feedback(result.status,result.note)
     el('model').hidden=false
     el('english').textContent=result.english
-    el('help').textContent=memory?memory.progress+' · Next recall '+new Date(memory.due).toLocaleDateString():'The passage could not settle this answer.'
+    el('help').textContent=memory?memory.progress+' · Next recall '+new Date(memory.due).toLocaleDateString():result.note
     el('next').textContent=current.challenge ? (dueMemories().length?'Next memory challenge →':'Back to reading →') : unreadPage()?'Read next page →':'Add your next page →'
     el('englishRetry').hidden=current.lang==='en-IN'
     el('retry').textContent='Explain again'
