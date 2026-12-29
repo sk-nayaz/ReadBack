@@ -2,31 +2,29 @@
 
 [Watch the 40-second ReadBack demo](https://youtu.be/gv58XNz8kro) - Close the Book, correct a mistake, and try a simulated next-day recall.
 
-Teach an idea from your reading in Telugu, Hindi or English. ReadBack asks a follow-up based on your explanation, shows evidence from the text and lets you save one action for tomorrow. A three-question quiz is also available.
+It is easy to finish a chapter and struggle to explain it the next day. ReadBack lets you close the book, explain an idea in a familiar language, check it against the page and revisit it tomorrow.
 
-Solo project for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) · December 25–30, 2026 · **Resolution 01 — Read More Books**.
+Built solo by Sk Nayaz Ahmed for the [Sarvam Year-End Hackathon](https://www.sarvam.ai/year-end-hackathon) · **Read More Books**.
 
-ReadBack is for readers who read in English and find it easier to explain what they remember in Telugu or Hindi. Read a paragraph in one language, answer in another, and use the original sentence to see which detail you missed.
+## Try it in one minute
 
-[Try ReadBack online](https://readback-ldlz.onrender.com). Choose తెలుగు · Telugu to hear a question, record or type an answer, and review the source line.
+1. [Open ReadBack](https://readback-ldlz.onrender.com/) without an account. Read the Democracy sample and select **Close the book**.
+2. Explain the idea and one example in your own words. Try “People elect representatives and can question their decisions.” Choose **Check my understanding** and compare the feedback with the quoted sentence.
+3. Open **My mistakes and recall history** on the reading desk. Return tomorrow in the same browser to recall the idea before seeing the page.
+4. For your own book, choose **Add a page**. Paste text, scan a page with Document AI, or dictate a note. Edit the text and choose **Save for tomorrow’s recall**.
 
-Practice supports ten Indian languages plus English. Use **Translate passage** (Mayura, up to 1,000 characters) or **Import book page** (Document AI, one PNG/JPEG page up to 3 MB). The original passage stays available for grounded questions.
+Practice supports ten Indian languages plus English. **Placement practice and other modes** includes passage translation with Mayura and optional interview practice.
 
 ## Run locally
 
 Use Node.js 22.13 or newer. The app uses Node's built-in HTTP server and browser APIs. From the ReadBack directory, run `npm start` and open [ReadBack](http://127.0.0.1:3218/). Set `PORT` to use a different local port.
 
-### Try the sample
-
-Choose Hindi and start recall. Try answering the first question with “बारिश से बचाने के लिए।” Compare your answer with the sentence about frost. Select **Try again** and enter “पाले से बचाने के लिए।” Choose **Got it** or **Review later**. The sample uses three preset questions and self-assessment.
-
 ### Connect Sarvam
 
 1. Open [API Keys in Indus](https://indus.sarvam.ai/key-management), choose your workspace and create a key named ReadBack. Copy the value immediately. Sarvam shows it only once.
 2. If `.env` does not exist, copy `.env.example` to `.env`. Put the key after `SARVAM_API_KEY=` in `.env` and save. An environment variable of the same name takes precedence.
-3. Refresh the page. Choose a language and select **Teach Me Back**. Try explaining how seeing a book on your pillow reminds you to read. Answer the follow-up, then save a concrete plan such as “After dinner I’ll put a book on my pillow.” Open **Review** tomorrow to mark it done. You can also paste your own notes, up to 4,000 characters.
-4. Use **Listen** to hear the question. Type or record up to 25 seconds, edit the transcript, and choose **Share explanation**. Recording needs microphone permission. Typed answers work independently.
-5. To practice without spending credits, choose **Practice with the offline sample**.
+3. Refresh the page and follow the one-minute walkthrough above. Microphone access is optional. Record for up to 25 seconds or type an answer.
+4. Without a key, use the offline sample under **Placement practice and other modes**.
 
 ## How the checks work
 
@@ -77,4 +75,4 @@ Tested on the [live app](https://readback-ldlz.onrender.com/) on 27 December 202
 
 ## Sarvam Prism contradiction check
 
-When the reading tutor flags a misconception in Close the Book or a placement interview, ReadBack sends the full answer, exact cited words and reading to Sarvam Prism through the Decisions API. Prism independently classifies the answer. A top probability below 0.75 yields an uncertain verdict. An unavailable verifier prompts a retry before a mistake can be saved.
+When the reading tutor flags a misconception in Close the Book or a placement interview, ReadBack sends the full answer, exact cited words and reading to Sarvam Prism through the Decisions API. Prism independently classifies the answer. A top probability below 0.75 triggers a second reading of the answer to check for partial credit. An unavailable verifier prompts a retry before a mistake can be saved.
